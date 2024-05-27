@@ -9,6 +9,25 @@ inputs = {
   }
 }
 
+generate "provider_versions" {
+  path      = "provider_versions.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<EOF
+  terraform {
+    required_providers {
+      confluent = {
+        source  = "confluentinc/confluent"
+        version = "1.76.0"
+      }
+      aws = {
+        source  = "hashicorp/aws"
+        version = "5.51.1 "
+      }
+    }
+  }
+  EOF
+}
+
 # Generate an AWS provider block
 generate "aws_provider" {
 #  name      = "aws"
