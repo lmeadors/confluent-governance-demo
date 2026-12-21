@@ -1,0 +1,27 @@
+# MEMORY.md
+
+Project-local memory for this repo. This replaces the global `~/.claude/.../memory/` store for work done here — write durable facts, feedback, and context to this file (not the home-directory memory system) so they travel with the repo.
+
+Keep entries short. Group under the headings below; add a heading if a new category is needed. For feedback/project entries, include a brief **Why:** so future readers can judge whether it still applies.
+
+## User
+
+## Feedback
+
+- Process, not outcome: do not weigh rebuild or migration cost when choosing an approach. **Why:** environments are short-lived and rebuilding them is what the demo does.
+- Keep `CLAUDE.md` correct as the project changes. **Why:** it was created 2026-12-21 and should not drift from the restructure.
+
+## Project
+
+- Restructure planned 2026-12-21; `restructure-plan.md` has the details and status. **Why:** the current repo mixes modules and state; versioning and scope are the two things to manage better.
+  - This is a demonstration repo, not real infrastructure. The process is what matters; environments are throwaway and normally down.
+  - Two repos: shared modules (both teams), and one live repo holding both governance and domain. Combining the two teams is a demo simplification; real life would use a separate live repo per team, and the docs must say so. Development and production only; `test` can come later.
+  - Domain teams create topics and schemas, using credentials the governance team scopes to only the resources they can manage.
+  - State goes in S3, and governance hands credentials to domains through SSM Parameter Store. **Why:** CI cannot read local state or a local file. Demo shortcuts must be VERY CLEARLY documented as NOT how it should work in real life, because people copy samples.
+  - Basic clusters with prefixed ACLs, not RBAC on Standard. This repo becomes the live repo, renamed `confluent-governance-demo`; modules go in a new public repo, `confluent-governance-demo-modules`.
+  - The modules repo uses gitty (https://github.com/lmeadors/gitty) for branches and releases, with no `v` in tags and the version in a plain `VERSION` file (`X.Y.Z-dev`, gitty 1.12.0+). `setup.py` and the `X.Y/...` branches in this repo come from gitty too.
+  - Work lands as one short branch and PR per step, not one long restructure branch. **Why:** the PR history is part of the demo.
+  - Automation required: module PRs are tested before merge; live repo PRs get the Terraform plan as a comment; Dependabot keeps everything current.
+  - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
+
+## Reference

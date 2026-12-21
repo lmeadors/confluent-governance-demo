@@ -1,3 +1,8 @@
+> **Being restructured.** This repo (formerly `terraform-samples`) is becoming
+> `confluent-governance-demo`, a live repo whose modules move to
+> `confluent-governance-demo-modules`. See [restructure-plan.md](restructure-plan.md).
+> The layout described below is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
+
 # 1.2 sample - making a few more CC environments with terragrunt
 
 This is an example of how to create multiple CC environments that can be used 
