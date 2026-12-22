@@ -269,7 +269,7 @@ What the tests also showed:
 ### 3. Build the modules
 
 - [x] Add the PR checks and repository rules first, so every module arrives through a tested PR. The single required check is a `checks` job that gates the others. Both repos block force pushes and deletion of trunk and `x.y` branches, make tags immutable, and require PRs on the default branch; only the modules repo lets admins bypass, for `gitty r`.
-- [ ] Add Dependabot to the modules repo.
+- [x] Add Dependabot to the modules repo: weekly, one grouped PR for providers across all modules and one for actions, `main` only.
 - [ ] Add the four modules, one PR each, with tests and a short README.
 - [ ] Release `0.1.0` with `gitty r`, using gitty 1.12.0 or later.
 
