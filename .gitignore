@@ -1,6 +1,8 @@
 .envrc
 .terraform*
+!.terraform-version
 .terragrunt*
+!.terragrunt-version
 api-key-*.txt
 *.tfstate
 *.tfstate.backup

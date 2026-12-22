@@ -10,6 +10,8 @@ This is a demonstration, not real infrastructure. Nothing is deployed and every 
 
 ## Commands
 
+`.terraform-version` and `.terragrunt-version` pin the tool versions. [tenv](https://github.com/tofuutils/tenv) reads both; run `tenv tf install` and `tenv tg install` from the repo root. Keep `.terraform-version` the same as in the modules repo.
+
 Run Terragrunt from an environment's component directory, not the repo root:
 
 ```shell
