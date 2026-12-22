@@ -5,11 +5,25 @@ Status: draft for review. The assumptions in step 2 have been tested; nothing ha
 ## Goals
 
 - **Versioning:** each environment pins a module version, so a module change reaches production only when production's version is bumped.
-- **Scope:** a domain team can create its own topics and schemas, and nothing else, using credentials issued by a governance team.
+- **Scope:** a domain team can create its own topics and schemas, and read another domain's topics only where governance has granted it, using credentials issued by a governance team.
 - **Automation:** modules are tested before merge, every live change shows its plan on the PR, and dependencies stay current.
 - **Cost:** as close to zero as possible.
 
 The process is the point of this repo; the environments are throwaway props for it. They are normally down: bring one up, show a process, and destroy it. Only the bootstrap (state bucket, roles, budget alert) and the stored Cloud API key stay.
+
+## Domains
+
+Three domains that share data, so the demo shows governance controlling the sharing, not only the isolation:
+
+| Domain      | Owns                                                     | Reads                                    |
+|-------------|----------------------------------------------------------|------------------------------------------|
+| `customers` | `customers.customer`: compacted, one record per customer | nothing                                  |
+| `products`  | `products.product`: compacted, the catalog               | nothing                                  |
+| `orders`    | `orders.order_placed`: events                            | `customers.customer`, `products.product` |
+
+- Data flows one way, into `orders`. More grants can be added later as walkthroughs of their own.
+- `orders` starts with only the `customers.customer` grant. Adding `products.product` is the "request read access" walkthrough, so it happens through a real PR.
+- A compacted entity topic next to an event topic shows the `topic` module handling more than one shape.
 
 ## Processes to demonstrate
 
@@ -17,42 +31,45 @@ The README is organized around these, each as a short walkthrough:
 
 1. **Onboard a domain:** governance creates its prefix, access, and keys, then hands them over.
 2. **Add a topic and schema:** the domain does this alone, within its prefix.
-3. **Hit the boundary:** the domain tries something outside its prefix and is refused.
-4. **Release a module:** change it, test it on a PR, tag it, and adopt it in development while production stays put.
-5. **Promote:** bump production to the version already proven in development.
-6. **Patch an older version:** development is on 0.2 and production is still on 0.1. Fix 0.1, release `0.1.1` to production, and merge the fix forward.
-7. **Tear down:** destroy domain units first, then governance.
+3. **Request read access:** `orders` asks to read `products.product`. Governance grants it in a PR, and `orders` can then read the topic and its schema but not write them.
+4. **Hit the boundary:** a domain tries to create outside its prefix, or read a topic it was not granted, and is refused.
+5. **Release a module:** change it, test it on a PR, tag it, and adopt it in development while production stays put.
+6. **Promote:** bump production to the version already proven in development.
+7. **Patch an older version:** development is on 0.2 and production is still on 0.1. Fix 0.1, release `0.1.1` to production, and merge the fix forward.
+8. **Tear down:** destroy domain units first, then governance.
 
 ## Decisions
 
 - Two public repositories: `confluent-governance-demo` (this repo, renamed) for live configuration, and `confluent-governance-demo-modules` (new).
 - The modules repo uses [gitty](https://github.com/lmeadors/gitty), because consumers choose when to upgrade and older versions may need patches. The live repo is trunk-based, because each environment has only one live configuration.
-- Governance and domain configuration share the live repo. **Demo only.**
+- Governance and all three domains share the live repo. **Demo only.**
+- The old `clickstream` domain is dropped. It shared no data, and clickstream collection is usually handled by off-the-shelf tools rather than modeled as a governed domain.
 - State lives in S3. CI cannot plan against state on a laptop.
 - Governance hands credentials to domains through AWS SSM Parameter Store. This replaces the local file, which CI could not read.
 - Environments are `development` and `production`. `test` can be added later.
-- Clusters are Basic, with prefixed ACLs for topic access. Basic clusters do not support topic-level role bindings.
+- Clusters are Basic, with ACLs for topic access. Basic clusters do not support topic-level role bindings. All three domains share one cluster per environment.
 - Everything runs in `us-west-2`. The region is set in one place per team and is not important: changing it means a rebuild, which is routine here.
 - Merging applies development automatically if it is up. Production, if up, waits for approval in GitHub. Merging never brings up an environment that is down.
 
 ## Likely objections
 
-- **"This is a lot of machinery for one topic."** Yes. The topic is a placeholder; the subject is how two teams change shared infrastructure safely.
-- **"One live repo undermines the two-team story."** The boundary is the credentials, not the repo. Confluent refuses an out-of-scope request whatever repo it comes from. What one repo does weaken is CI isolation, which is listed under demo shortcuts.
-- **"Why not Terraform workspaces, or one state per environment?"** Separate units give each change a small blast radius and let governance and domain use different credentials.
+- **"This is a lot of machinery for three topics."** Yes. The topics are placeholders; the subject is how several teams change shared infrastructure safely.
+- **"One live repo undermines the multi-team story."** The boundary is the credentials, not the repo. Confluent refuses an out-of-scope request whatever repo it comes from. What one repo does weaken is CI isolation, which is listed under demo shortcuts.
+- **"Why does governance grant read access, not the domain that owns the data?"** Grants change ACLs and role bindings, which needs the cluster admin key that domains never get. In real life the owning domain should also approve; see demo shortcuts.
+- **"Why not Terraform workspaces, or one state per environment?"** Separate units give each change a small blast radius and let governance and each domain use different credentials.
 - **"Why Terragrunt?"** Each unit needs its own backend, provider block, and version pin. Terragrunt generates the first two instead of repeating them.
 - **"A module tag in development proves nothing if development was down."** Correct. Merged is not the same as applied, so the promotion walkthrough starts by bringing development up.
 
 ## Modules repo
 
-| Module               | Used by    | Creates                                                                     |
-|----------------------|------------|-----------------------------------------------------------------------------|
-| `platform`           | governance | environment, Basic cluster, admin service account and its Kafka API key     |
-| `domain-access`      | governance | one domain's service account, prefixed ACLs, subject role binding, API keys |
-| `credential-handoff` | governance | encrypted SSM parameters holding what one domain needs in one environment   |
-| `topic`              | domain     | one topic and its value schema                                              |
+| Module               | Used by    | Creates                                                                              |
+|----------------------|------------|--------------------------------------------------------------------------------------|
+| `platform`           | governance | environment, Basic cluster, admin service account and its Kafka API key              |
+| `domain-access`      | governance | one domain's service account, ACLs, subject role bindings, read grants, and API keys |
+| `credential-handoff` | governance | encrypted SSM parameters holding what one domain needs in one environment            |
+| `topic`              | domain     | one topic and its value schema                                                       |
 
-- Nothing is hardcoded to a domain or environment. Region, cluster name, prefix, and partition count are inputs.
+- Nothing is hardcoded to a domain or environment. Region, cluster name, prefix, read grants, topic config, and partition count are inputs.
 - `topic` takes the schema as text, so `.avsc` files stay with the domain.
 - `topic` validates limits such as maximum partitions. This is guidance only: a team could bypass the module.
 - Modules pin exact provider versions in their `.tf` files, but do not configure the providers. `topic` also pins the AWS provider, although it creates nothing in AWS, because the domain's generated provider block uses it and Dependabot cannot see versions inside generated blocks. Provider upgrades are then tested, released, and promoted like any other module change.
@@ -90,16 +107,20 @@ confluent-governance-demo/
 │   ├── root.hcl                      # provider uses the Cloud API key
 │   ├── development/
 │   │   ├── platform/terragrunt.hcl
-│   │   └── clickstream-access/terragrunt.hcl
+│   │   ├── customers-access/terragrunt.hcl
+│   │   ├── products-access/terragrunt.hcl
+│   │   └── orders-access/terragrunt.hcl   # includes the read grants
 │   └── production/                   # same units
 ├── domains/
-│   └── clickstream/
-│       ├── root.hcl                  # provider uses only the scoped keys
-│       ├── development/
-│       │   └── user-event/
-│       │       ├── terragrunt.hcl
-│       │       └── schema.avsc
-│       └── production/               # same units
+│   ├── root.hcl                      # provider uses only the domain's scoped keys
+│   ├── customers/
+│   │   ├── development/
+│   │   │   └── customer/
+│   │   │       ├── terragrunt.hcl
+│   │   │       └── schema.avsc
+│   │   └── production/               # same units
+│   ├── products/                     # product/, same shape
+│   └── orders/                       # order-placed/, same shape
 └── examples/
     └── scope-violation/              # expected to fail
 ```
@@ -114,25 +135,29 @@ terraform {
 
 Each environment has its own schema file, so a schema change is promoted from development to production like any other change.
 
+`domains/root.hcl` takes the domain name from the directory path, so the three domains share one parent config without sharing credentials: each unit reads only its own domain's parameters.
+
 ### Rules that keep the boundary real
 
-1. Governance and domain never share a parent config.
-2. Domain units never use a Terragrunt `dependency` on governance, because that reads governance state, which contains admin keys. Dependencies within governance are fine, but need mock outputs for `plan` and `validate`, or `clickstream-access` cannot be planned before `platform` exists.
+1. Governance and domains never share a parent config.
+2. Domain units never use a Terragrunt `dependency` on governance or on another domain, because that reads their state, which contains keys. Dependencies within governance are fine, but need mock outputs for `plan` and `validate`, or an access unit cannot be planned before `platform` exists.
 3. The cluster admin key is never handed to a domain.
 4. Each domain's AWS roles can read only that domain's SSM path and state.
-5. One PR changes one team's configuration. A check enforces this, because a domain plan cannot see governance changes that have not been applied.
+5. One PR changes one team's configuration: governance, or a single domain. A check enforces this, because a domain plan cannot see governance changes that have not been applied.
 
 ### Access granted to a domain
 
-- **Prefix:** `clickstream.`, including the dot, so it does not also match a name like `clickstream2`. The topic becomes `clickstream.user_event`.
-- **Topics:** prefixed ACLs for create, delete, describe, alter, and reading and changing configuration.
-- **Schemas:** `ResourceOwner` on subjects matching `clickstream.*`, replacing today's `subject=*`.
-- **Keys:** a separate service account and keys for each environment, so development keys do not work in production.
+- **Prefix:** `<domain>.`, including the dot, so `orders.` does not also match a name like `orders2`.
+- **Own topics:** prefixed ACLs for create, delete, describe, alter, reading and changing configuration, read, and write.
+- **Own consumer groups:** a prefixed READ ACL on groups starting with `<domain>.`.
+- **Own schemas:** `ResourceOwner` on subjects matching `<domain>.*`, replacing today's `subject=*`.
+- **Read grants:** for each granted topic, a literal READ ACL on the topic and `DeveloperRead` on its `<topic>-value` subject. Nothing else from the owning domain becomes visible.
+- **Keys:** a separate service account and keys for each domain and environment, so development keys do not work in production and one domain's keys do not work for another.
 
 ### Credentials
 
-- Governance writes each domain's cluster and schema registry IDs, endpoints, and scoped keys to `/clickstream/<environment>/`. The IDs and endpoints are included because looking them up requires a Cloud API key.
-- The domain's `root.hcl` generates a provider block that reads those parameters. It works the same way locally and in CI.
+- Governance writes each domain's cluster and schema registry IDs, endpoints, and scoped keys to `/domains/<domain>/<environment>/`. The IDs and endpoints are included because looking them up requires a Cloud API key.
+- `domains/root.hcl` generates a provider block that reads those parameters. It works the same way locally and in CI.
 - The Confluent Cloud API key is stored by hand, once, under `/governance/`.
 - GitHub logs in to AWS with OIDC. No credentials are stored in GitHub.
 
@@ -140,7 +165,7 @@ Each environment has its own schema file, so a schema change is promoted from de
 
 A small unit applied once from a laptop: the S3 bucket (versioned, encrypted, private), the GitHub OIDC provider, the plan and apply roles, and a budget alert. Its own state moves into the bucket after the first apply. An AWS account can have only one GitHub OIDC provider, so check for an existing one first.
 
-Apply roles are separate for each team and environment, and can be assumed only from the matching GitHub environment. That is what makes production approval enforceable.
+Roles are separate for each team (governance and each domain) and environment: eight apply roles and eight plan roles. Apply roles can be assumed only from the matching GitHub environment. That is what makes production approval enforceable. The roles come from one list of teams, so adding a domain is one line.
 
 ## Automation in the live repo
 
@@ -151,6 +176,7 @@ Apply roles are separate for each team and environment, and can be assumed only 
 - If the environment is down, say so at the top of the comment. Governance plans then show everything being created. Domain units are only validated, because the credentials they need do not exist.
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
 - Check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. This gives earlier feedback; Confluent's refusal is still the real control.
+- Find domains from the directory layout, not a hardcoded list, so a new domain gets plans and checks without workflow changes.
 - Skip `examples/scope-violation`, which is run by hand.
 - PRs from forks get no credentials and no plan.
 
@@ -163,7 +189,7 @@ Apply roles are separate for each team and environment, and can be assumed only 
 
 ### On demand
 
-- **Up:** creates an environment from what is on the default branch, governance first, then domain units.
+- **Up:** creates an environment from what is on the default branch: governance first, then the domains. Domains are independent of each other, so their order does not matter.
 - **Down:** destroys it in the reverse order, then confirms that no resources remain in state.
 - Both are started by hand. Up for production needs the same approval as an apply.
 
@@ -173,14 +199,15 @@ The repos are public, so plan comments and workflow logs are too. Terraform mask
 
 ## Dependabot
 
-| Repo    | Watches                                 | Result                                                      |
-|---------|-----------------------------------------|-------------------------------------------------------------|
-| modules | provider versions, GitHub Actions       | PR runs the module tests                                    |
-| live    | module tags in `development`            | PR shows the development plan                               |
+| Repo    | Watches                                 | Result                                                             |
+|---------|-----------------------------------------|--------------------------------------------------------------------|
+| modules | provider versions, GitHub Actions       | PR runs the module tests                                           |
+| live    | module tags in `development`            | PR shows the development plan                                      |
 | live    | module tags in `production`, separately | PR shows the production plan; blocked while newer than development |
-| live    | GitHub Actions, bootstrap providers     | PR runs the usual checks                                    |
+| live    | GitHub Actions, bootstrap providers     | PR runs the usual checks                                           |
 
 - It proposes the newest module version, so a patch to an older version is likely to need a manual bump. To confirm in step 6.
+- Group its module bumps by team and environment, so one release does not open a PR per unit and no PR crosses the one-team rule. To confirm that grouping across directories works this way.
 - In the modules repo it watches only `main` by default. Older versions get provider updates only if they are added to its configuration.
 - Its PRs do not receive normal Actions secrets. This design stores none, but it does rely on OIDC working for those PRs.
 - Terraform and Terragrunt versions are pinned in the repos and bumped by hand unless we find a supported way to automate it.
@@ -189,7 +216,7 @@ The repos are public, so plan comments and workflow logs are too. Terraform mask
 
 Expected: a few cents a month on AWS, and nothing on Confluent while the clusters are idle.
 
-- Use Basic clusters and Stream Governance Essentials only.
+- Use Basic clusters and Stream Governance Essentials only. All domains share one cluster per environment; extra service accounts and keys cost nothing.
 - Use standard SSM parameters with the default AWS key. Avoid Secrets Manager and customer-managed KMS keys, which have monthly fees.
 - Use S3's own lock file rather than a DynamoDB table.
 - Set a low AWS budget alert, around $2.
@@ -199,15 +226,17 @@ Expected: a few cents a month on AWS, and nothing on Confluent while the cluster
 
 This table goes near the top of the README:
 
-| This demo                                                  | Real life                                                           |
-|------------------------------------------------------------|---------------------------------------------------------------------|
-| Governance and domain share one repo                       | One live repo per team, each with its own reviewers                 |
-| Anyone who can push a branch can run plans for either team | Each repo can assume only its own team's roles                      |
-| PR plans use the Cloud API key, which has admin rights     | Plans use a read-only key                                           |
-| One AWS account holds everything                           | Separate accounts for production and non-production                 |
-| One person writes, approves, and applies every change      | Separate reviewers and approvers                                    |
-| Keys are long-lived and not rotated                        | Keys are rotated on a schedule                                      |
-| Partition and retention limits live only in the module     | A policy check in the pipeline enforces them on every plan          |
+| This demo                                                           | Real life                                                                     |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| Governance and all domains share one repo                           | One live repo per team, each with its own reviewers                           |
+| Anyone who can push a branch can run plans for any team             | Each repo can assume only its own team's roles                                |
+| PR plans use the Cloud API key, which has admin rights              | Plans use a read-only key                                                     |
+| One AWS account holds everything                                    | Separate accounts for production and non-production                           |
+| One person writes, approves, and applies every change               | Separate reviewers and approvers                                              |
+| Governance alone approves read grants                               | The domain that owns the data approves too                                    |
+| A domain's Terraform and its applications share one service account | Separate service accounts: one manages topics, others only produce or consume |
+| Keys are long-lived and not rotated                                 | Keys are rotated on a schedule                                                |
+| Partition and retention limits live only in the module              | A policy check in the pipeline enforces them on every plan                    |
 
 ## Steps
 
@@ -226,10 +255,16 @@ Done on 2026-12-21 in a throwaway Basic cluster in `us-west-2`, with Confluent p
 - [x] The Confluent provider manages topics and schemas with only the scoped keys and no Cloud API key.
 - [x] The six ACLs (create, delete, describe, alter, describe configs, alter configs) are enough to create, change, and delete a topic. Creating `finance.user_event` returned 403.
 
-What the test also showed:
+Read grants, tested on 2026-12-22 the same way, with a `customers` and an `orders` domain. `orders` had a literal READ ACL on `customers.customer` and `DeveloperRead` on `customers.customer-value`. All twelve checks behaved as expected:
+
+- [x] `orders` read the granted subject, and the schema by ID, which consumers need to deserialize.
+- [x] `orders` consumed the message `customers` produced, using a consumer group named `orders.*`.
+- [x] `orders` was refused when writing the granted subject (403), producing to the granted topic (`TOPIC_AUTHORIZATION_FAILED`), reading an ungranted topic or subject in the same domain (`TOPIC_AUTHORIZATION_FAILED`, 403), and using a consumer group named `customers.*` (`GROUP_AUTHORIZATION_FAILED`).
+
+What the tests also showed:
 
 - An out-of-scope schema is refused during the plan, but an out-of-scope topic plans cleanly and is refused only on apply. A PR would therefore look fine and fail after merging, so the plan workflow should check topic names against the domain's prefix.
-- Bringing up governance takes several minutes, mostly waiting for role bindings and API keys to take effect.
+- Bringing up governance takes several minutes, mostly waiting for role bindings and API keys to take effect. With two domains it took about six.
 
 ### 3. Build the modules
 
@@ -242,18 +277,20 @@ What the test also showed:
 - [ ] Apply the bootstrap and store the Confluent Cloud API key in SSM.
 - [ ] Add the plan, apply, up, and down workflows.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
-- [ ] Add `platform` and `clickstream-access` in one PR, then `user-event` in another.
+- [ ] Add `platform` in one PR, then onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
+- [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
 - [ ] Remove the old `modules/`, `global.hcl`, environment directories, and `setup.py`.
 
 ### 5. Prove the boundary
 
-- [ ] With the clickstream keys, try to create a topic outside the prefix. It must be refused.
-- [ ] Try to register a schema outside the prefix. It must be refused.
-- [ ] With a clickstream role, try to read governance's SSM path and state. It must be refused.
+- [ ] With the `orders` keys, try to create a topic and register a schema outside `orders.`. Both must be refused.
+- [ ] With the `orders` keys, consume `customers.customer` and read its schema. Both must work. Producing to it must be refused.
+- [ ] With the `orders` keys, try to read `products.product`. It must be refused. Then grant it in a governance PR and confirm the read works. This is the "request read access" walkthrough.
+- [ ] With the `orders` role, try to read another domain's SSM path and state, and governance's. All must be refused.
 
 ### 6. Build production and prove versioning
 
-- [ ] Add production with 10 partitions, and confirm that the topic has 10.
+- [ ] Add production with 10 partitions on `orders.order_placed`, and confirm that the topic has 10.
 - [ ] Try the development keys against production. They must be refused.
 - [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
 - [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
