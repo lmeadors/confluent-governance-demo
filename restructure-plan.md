@@ -245,7 +245,7 @@ This table goes near the top of the README:
 - [x] Run `gitty r` on `master` to close out the old layout as `1.2.0`, so it stays easy to find.
 - [x] Rename this repo to `confluent-governance-demo`.
 - [x] Create the modules repo, with a README, `VERSION` at `0.1.0-dev`, and no modules yet.
-- [ ] Install `terraform` and `terragrunt`, and pin their versions.
+- [x] Install `terraform` and `terragrunt`, and pin their versions.
 
 ### 2. Test the assumptions
 
