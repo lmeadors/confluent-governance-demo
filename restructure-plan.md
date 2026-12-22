@@ -268,14 +268,15 @@ What the tests also showed:
 
 ### 3. Build the modules
 
-- [ ] Add the PR checks and Dependabot first, so every module arrives through a tested PR.
+- [x] Add the PR checks and repository rules first, so every module arrives through a tested PR. The single required check is a `checks` job that gates the others. Both repos block force pushes and deletion of trunk and `x.y` branches, make tags immutable, and require PRs on the default branch; only the modules repo lets admins bypass, for `gitty r`.
+- [ ] Add Dependabot to the modules repo.
 - [ ] Add the four modules, one PR each, with tests and a short README.
 - [ ] Release `0.1.0` with `gitty r`, using gitty 1.12.0 or later.
 
 ### 4. Build development
 
 - [ ] Apply the bootstrap and store the Confluent Cloud API key in SSM.
-- [ ] Add the plan, apply, up, and down workflows.
+- [ ] Add the plan, apply, up, and down workflows, and make their checks required on `master`.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [ ] Add `platform` in one PR, then onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
