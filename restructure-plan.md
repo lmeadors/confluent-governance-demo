@@ -277,11 +277,13 @@ What the tests also showed:
 - [x] Add the PR checks and repository rules first, so every module arrives through a tested PR. The single required check is a `checks` job that gates the others. Both repos block force pushes and deletion of trunk and `x.y` branches, make tags immutable, and require PRs on the default branch; only the modules repo lets admins bypass, for `gitty r`.
 - [x] Add Dependabot to the modules repo: weekly, one grouped PR for providers across all modules and one for actions, `main` only.
 - [x] Add the four modules, one PR each, with tests and a short README.
-- [ ] Add the release check, and run it before pushing any tag, because pushed tags cannot be moved or deleted.
-- [ ] Release `0.1.0` with `gitty r`, using gitty 1.12.0 or later.
+- [x] Add the release check, and run it before pushing any tag, because pushed tags cannot be moved or deleted.
+- [x] Release `0.1.0` with `gitty r`, using gitty 1.12.0 or later.
 
 ### 4. Build development
 
+- [x] Write the bootstrap.
+- [ ] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
 - [ ] Apply the bootstrap and store the Confluent Cloud API key in SSM.
 - [ ] Add the plan, apply, up, and down workflows, and make their checks required on `master`.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
