@@ -23,7 +23,9 @@ terragrunt apply                 # creates real, billable Confluent Cloud resour
 
 Formatting: `terraform fmt -recursive modules` for `.tf` files; `terragrunt hcl fmt` for `.hcl` files (`terragrunt hclfmt` on versions before the CLI redesign).
 
-There are no automated tests or CI. `test/` is a deployment environment, not a test suite. `setup.py` only holds the project version for [gitty](https://github.com/lmeadors/gitty), which also creates the `X.Y/master` and `X.Y/releases` branches; there is no Python code.
+`bootstrap/` is part of the new layout: plain Terraform for the AWS state bucket and CI roles, applied by hand. Test it with `terraform init -backend=false && terraform test` from that directory; its README covers setup.
+
+The rest of the repo has no automated tests, and there is no CI yet. `test/` is a deployment environment, not a test suite. `setup.py` only holds the project version for [gitty](https://github.com/lmeadors/gitty), which also creates the `X.Y/master` and `X.Y/releases` branches; there is no Python code.
 
 The module requires `confluent_cloud_api_key` and `confluent_cloud_api_secret`, which nothing in the repo sets. Supply them as `TF_VAR_confluent_cloud_api_key` and `TF_VAR_confluent_cloud_api_secret` (`.envrc` is gitignored).
 

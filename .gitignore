@@ -1,6 +1,7 @@
 .envrc
 .terraform*
 !.terraform-version
+!bootstrap/.terraform.lock.hcl
 .terragrunt*
 !.terragrunt-version
 api-key-*.txt
