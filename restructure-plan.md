@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: draft for review. The assumptions in step 2 have been tested; nothing has been built yet.
+Status: the assumptions are tested and the four modules are built. Nothing has been deployed yet.
 
 ## Goals
 
@@ -108,8 +108,11 @@ confluent-governance-demo/
 │   ├── development/
 │   │   ├── platform/terragrunt.hcl
 │   │   ├── customers-access/terragrunt.hcl
+│   │   ├── customers-handoff/terragrunt.hcl
 │   │   ├── products-access/terragrunt.hcl
-│   │   └── orders-access/terragrunt.hcl   # includes the read grants
+│   │   ├── products-handoff/terragrunt.hcl
+│   │   ├── orders-access/terragrunt.hcl   # includes the read grants
+│   │   └── orders-handoff/terragrunt.hcl
 │   └── production/                   # same units
 ├── domains/
 │   ├── root.hcl                      # provider uses only the domain's scoped keys
@@ -132,6 +135,8 @@ terraform {
   source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//topic?ref=0.1.0"
 }
 ```
+
+Each domain has two governance units: `-access` creates its account and keys in Confluent, and `-handoff` writes them to SSM. They are separate because each unit runs one module.
 
 Each environment has its own schema file, so a schema change is promoted from development to production like any other change.
 
@@ -165,7 +170,7 @@ Each environment has its own schema file, so a schema change is promoted from de
 
 A small unit applied once from a laptop: the S3 bucket (versioned, encrypted, private), the GitHub OIDC provider, the plan and apply roles, and a budget alert. Its own state moves into the bucket after the first apply. An AWS account can have only one GitHub OIDC provider, so check for an existing one first.
 
-Roles are separate for each team (governance and each domain) and environment: eight apply roles and eight plan roles. Apply roles can be assumed only from the matching GitHub environment. That is what makes production approval enforceable. The roles come from one list of teams, so adding a domain is one line.
+Roles are separate for each team (governance and each domain) and environment: eight apply roles and eight plan roles. Production apply roles can be assumed only from the matching GitHub environment, so nobody using these roles can skip the approval. Development roles can also be assumed by the maintainer's AWS user, to test a domain's access from a laptop; an admin login would hide permission problems. That user's ARN is an input, not committed, because the repo is public. The roles come from one list of teams, so adding a domain is one line.
 
 ## Automation in the live repo
 
@@ -226,17 +231,18 @@ Expected: a few cents a month on AWS, and nothing on Confluent while the cluster
 
 This table goes near the top of the README:
 
-| This demo                                                           | Real life                                                                     |
-|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| Governance and all domains share one repo                           | One live repo per team, each with its own reviewers                           |
-| Anyone who can push a branch can run plans for any team             | Each repo can assume only its own team's roles                                |
-| PR plans use the Cloud API key, which has admin rights              | Plans use a read-only key                                                     |
-| One AWS account holds everything                                    | Separate accounts for production and non-production                           |
-| One person writes, approves, and applies every change               | Separate reviewers and approvers                                              |
-| Governance alone approves read grants                               | The domain that owns the data approves too                                    |
-| A domain's Terraform and its applications share one service account | Separate service accounts: one manages topics, others only produce or consume |
-| Keys are long-lived and not rotated                                 | Keys are rotated on a schedule                                                |
-| Partition and retention limits live only in the module              | A policy check in the pipeline enforces them on every plan                    |
+| This demo                                                                                       | Real life                                                                           |
+|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| Governance and all domains share one repo                                                       | One live repo per team, each with its own reviewers                                 |
+| Anyone who can push a branch can run plans for any team                                         | Each repo can assume only its own team's roles                                      |
+| PR plans use the Cloud API key, which has admin rights                                          | Plans use a read-only key                                                           |
+| One AWS account holds everything                                                                | Separate accounts for production and non-production                                 |
+| One person writes, approves, and applies every change                                           | Separate reviewers and approvers                                                    |
+| Governance alone approves read grants                                                           | The domain that owns the data approves too                                          |
+| A domain's Terraform and its applications share one service account                             | Separate service accounts: one manages topics, others only produce or consume       |
+| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval | People have no standing production access; emergency access is temporary and logged |
+| Keys are long-lived and not rotated                                                             | Keys are rotated on a schedule                                                      |
+| Partition and retention limits live only in the module                                          | A policy check in the pipeline enforces them on every plan                          |
 
 ## Steps
 
@@ -270,7 +276,8 @@ What the tests also showed:
 
 - [x] Add the PR checks and repository rules first, so every module arrives through a tested PR. The single required check is a `checks` job that gates the others. Both repos block force pushes and deletion of trunk and `x.y` branches, make tags immutable, and require PRs on the default branch; only the modules repo lets admins bypass, for `gitty r`.
 - [x] Add Dependabot to the modules repo: weekly, one grouped PR for providers across all modules and one for actions, `main` only.
-- [ ] Add the four modules, one PR each, with tests and a short README.
+- [x] Add the four modules, one PR each, with tests and a short README.
+- [ ] Add the release check, and run it before pushing any tag, because pushed tags cannot be moved or deleted.
 - [ ] Release `0.1.0` with `gitty r`, using gitty 1.12.0 or later.
 
 ### 4. Build development
