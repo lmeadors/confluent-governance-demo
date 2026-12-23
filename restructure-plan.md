@@ -289,7 +289,7 @@ What the tests also showed:
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [ ] Add `platform` in one PR, then onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
-- [ ] Remove the old `modules/`, `global.hcl`, environment directories, and `setup.py`.
+- [ ] Remove the old `modules/`, `global.hcl`, and environment directories.
 
 ### 5. Prove the boundary
 
