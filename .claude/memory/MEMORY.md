@@ -28,6 +28,6 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3. Nothing is deployed in Confluent.
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).
-  - Next: write the plan and apply workflows.
+  - Next: write the apply workflow, then bring `platform` up and down through PRs.
 
 ## Reference

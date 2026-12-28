@@ -25,7 +25,9 @@ Formatting: `terraform fmt -recursive modules` for `.tf` files; `terragrunt hcl 
 
 `bootstrap/` is part of the new layout: plain Terraform for the AWS state bucket and CI roles, applied by hand. Test it with `terraform init -backend=false && terraform test` from that directory; its README covers setup.
 
-The rest of the repo has no automated tests, and there is no CI yet. `test/` is a deployment environment, not a test suite. `VERSION` holds the project version for [gitty](https://github.com/lmeadors/gitty) (1.12.0 or later), which also creates the `X.Y/master` and `X.Y/releases` branches.
+`governance/` is also part of the new layout. `.github/workflows/plan.yml` comments each PR with its plan, using `.github/scripts/plan.sh`. To run the same plan locally, for development only and after committing: `.github/scripts/plan.sh origin/master`. It needs AWS credentials, and changes nothing. `.github/scripts/test-plan.sh` tests it without credentials. Whether an environment should exist is set in `governance/<env>/status.hcl`; change that file in a PR of its own.
+
+The old layout has no automated tests. `test/` is a deployment environment, not a test suite. `VERSION` holds the project version for [gitty](https://github.com/lmeadors/gitty) (1.12.0 or later), which also creates the `X.Y/master` and `X.Y/releases` branches.
 
 The module requires `confluent_cloud_api_key` and `confluent_cloud_api_secret`, which nothing in the repo sets. Supply them as `TF_VAR_confluent_cloud_api_key` and `TF_VAR_confluent_cloud_api_secret` (`.envrc` is gitignored).
 
