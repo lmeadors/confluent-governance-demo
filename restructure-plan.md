@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: the assumptions are tested and the four modules are built. Nothing has been deployed yet.
+Status: the assumptions are tested and the four modules are built. The AWS bootstrap is applied. Nothing is deployed in Confluent yet.
 
 ## Goals
 
@@ -318,8 +318,8 @@ What the tests also showed:
 ### 4. Build development
 
 - [x] Write the bootstrap.
-- [ ] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
-- [ ] Apply the bootstrap and store the Confluent Cloud API key in SSM.
+- [x] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
+- [x] Apply the bootstrap and store the Confluent Cloud API key in SSM.
 - [ ] Add the plan and apply workflows, and make their checks required on `master`.
 - [ ] Add `platform` with development's status file set to down, then bring it up and take it down again through PRs, before adding any domain.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
