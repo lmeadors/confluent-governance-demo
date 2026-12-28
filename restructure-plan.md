@@ -196,7 +196,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 - Apply development, then wait for approval and apply production. Terragrunt skips any environment whose status file says down (the `exclude` block in `root.hcl`), so merging a Dependabot PR never starts one.
 - Destroy units whose folders were deleted. See "Removing things" below.
-- Make a fresh plan first and compare its resource actions with a fingerprint stored in the PR comment. Stop if they differ. This catches a different set of changes, not a different value inside the same change.
+- Require the plan check, and require branches to be up to date before merging, so the plan a PR shows was made against the current `master`. It does not catch changes made outside git between the plan and the merge.
 - Block direct pushes to the default branch, because they would have no reviewed plan. A solo maintainer cannot approve their own PR, so require passing checks rather than an approving review.
 - Allow only one apply at a time per environment.
 
@@ -214,7 +214,8 @@ locals {
 - **Down:** merging a change to `false` destroys it in the reverse order, then confirms that no resources remain in state.
 - Production needs the same approval as any other apply, in both directions.
 - The file says what should exist, not what does. If a run fails partway, the two differ until a retry succeeds.
-- The apply workflow can also be started by hand. It makes an environment match the default branch, and reports any state that still has resources but no folder. It has no up or down choice of its own.
+- The apply workflow can also be started by hand. It then applies every unit, to make the environment match the default branch. It has no up or down choice of its own.
+- While the file says down, every run destroys whatever is left, so a failed down is finished by the next run.
 
 The cost is two extra PRs for each demo, and a down PR that is forgotten leaves the environment running. The AWS budget alert does not see Confluent charges.
 
@@ -228,7 +229,7 @@ terragrunt run --all --filter '[<old>...<new>]' --filter-allow-destroy -- apply
 
 - Tested on 2026-12-28 with Terragrunt 1.2.4, using local state and placeholder resources: the deleted units were destroyed, dependents first, and the others were left alone. Not yet tested with S3 state or Confluent.
 - Without `--filter-allow-destroy`, Terragrunt only warns, still succeeds, and leaves the resources running.
-- `<old>` must be the last commit that was applied successfully, not the previous commit. Otherwise a failed or skipped run loses the deletion. How to record that commit is to be settled when writing the workflow.
+- `<old>` is the commit of the last successful apply run, which the workflow looks up in GitHub. Using the previous commit would lose a deletion when a run fails or is skipped.
 - If the environment is down, there is nothing to destroy.
 - Removing a domain takes two PRs, because each changes one team's configuration: the domain deletes its topics, then governance deletes its `-access` and `-handoff` units. After that, remove the domain from the bootstrap.
 - Removing everything, including AWS, is covered in the [bootstrap README](bootstrap/README.md#removing-everything).
@@ -321,7 +322,8 @@ What the tests also showed:
 - [x] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
 - [x] Apply the bootstrap and store the Confluent Cloud API key in SSM.
 - [x] Add the plan workflow, and `platform` with development's status file set to down. Domain plans, and the checks that need a domain or production, come with the first of each.
-- [ ] Add the apply workflow, and make the plan check required on `master`.
+- [x] Add the apply workflow.
+- [ ] Make the plan check required on `master`, with branches up to date.
 - [ ] Bring development up and take it down again through PRs, before adding any domain.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [ ] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
