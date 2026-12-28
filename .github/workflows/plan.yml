@@ -20,8 +20,13 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
+      ENV_DIR: governance/development
       # Makes mise read .terraform-version and .terragrunt-version.
       MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: terraform,terragrunt
+      TG_NON_INTERACTIVE: "true"
+      TG_NO_COLOR: "true"
+      TG_LOG_LEVEL: stdout
+      TG_LOG_CUSTOM_FORMAT: '%prefix(path=short-relative,suffix=" ")%msg'
     steps:
       # Checks out the result of merging the PR; HEAD^1 is master.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,16 +34,45 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-      - run: .github/scripts/test-plan.sh
-      - id: plan
-        run: .github/scripts/plan.sh HEAD^1 > "$RUNNER_TEMP/comment.md"
-        env:
-          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-      - if: always() && steps.plan.outcome != 'skipped'
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-governance-development-plan
+          aws-region: us-west-2
+      - name: Read the Confluent Cloud API key
         run: |
-          [ -s "$RUNNER_TEMP/comment.md" ] || echo "**The plan could not run.** See the workflow log." > "$RUNNER_TEMP/comment.md"
-          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
-          gh pr comment "$PR" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
+          for name in confluent_cloud_api_key confluent_cloud_api_secret; do
+            value=$(aws ssm get-parameter --with-decryption --name "/governance/$name" --query Parameter.Value --output text)
+            echo "::add-mask::$value"
+            echo "${name^^}=$value" >> "$GITHUB_ENV"
+          done
+      - name: Plan
+        shell: bash # fails if terragrunt fails, not only tee
+        run: |
+          # Units the PR changes, and units it deletes, which are planned as destroys.
+          what=(--filter "[HEAD^1...HEAD] | ./$ENV_DIR/**" --filter-allow-destroy -- plan)
+          # Going from up to down destroys everything.
+          if git show "HEAD^1:$ENV_DIR/status.hcl" | grep -q 'up = true' && grep -q 'up = false' "$ENV_DIR/status.hcl"; then
+            what=(--working-dir "$ENV_DIR" -- plan -destroy)
+          fi
+          # No lock, because taking one writes to the bucket.
+          terragrunt run --all --parallelism 1 "${what[@]}" -input=false -lock=false -no-color 2>&1 | tee plan.txt
+      - name: Comment
+        if: always()
+        run: |
+          {
+            echo "## Plan for $ENV_DIR ($(grep -oE 'up = (true|false)' "$ENV_DIR/status.hcl"))"
+            echo 'While `up = false`, merging creates nothing.'
+            echo '````text'
+            grep -E 'will be destroyed|must be replaced|Plan:|No changes|Error:' plan.txt || echo "Nothing to plan, or the plan did not run. See the workflow log."
+            echo '````'
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '````text'
+            tail -c 60000 plan.txt || true # a comment holds 65,536 characters
+            echo '````'
+            echo '</details>'
+          } > comment.md
+          gh pr comment "$PR" --edit-last --create-if-none --body-file comment.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

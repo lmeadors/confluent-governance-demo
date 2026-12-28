@@ -179,12 +179,12 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 ### On a PR
 
-- Plan every unit of each team and environment the PR touches, using a role that cannot write state or parameters. Plans run without a state lock, since locking writes to the bucket.
+- Plan every affected unit, using a role that cannot write state or parameters. Plans run without a state lock, since locking writes to the bucket.
 - Post one comment and update it on each push. List destroys and replacements first, then a collapsed full plan for each unit.
-- If the environment is down, say so at the top of the comment. Governance plans then show everything being created. Domain units are only validated, because the credentials they need do not exist.
+- Say at the top of the comment whether the environment is up or down. If it is down, governance plans show everything being created. Domain units are only validated, because the credentials they need do not exist.
 - If the PR deletes a unit's folder and the environment is up, plan the destroy from the old commit.
 - If the PR takes an environment down, plan the destroy of every unit in it.
-- A PR that changes a status file changes nothing else, so its plan shows only the environment going up or down.
+- A PR that changes a status file should change nothing else, so its plan shows only the environment going up or down. This is a convention, not a check.
 - Refuse a PR that deletes a domain's access while that domain still has units in the same environment. They need those credentials to be destroyed.
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
 - Check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. This gives earlier feedback; Confluent's refusal is still the real control.
@@ -194,7 +194,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 ### On merge
 
-- Apply development, then wait for approval and apply production. Skip any environment whose status file says down, so merging a Dependabot PR never starts one.
+- Apply development, then wait for approval and apply production. Terragrunt skips any environment whose status file says down (the `exclude` block in `root.hcl`), so merging a Dependabot PR never starts one.
 - Destroy units whose folders were deleted. See "Removing things" below.
 - Make a fresh plan first and compare its resource actions with a fingerprint stored in the PR comment. Stop if they differ. This catches a different set of changes, not a different value inside the same change.
 - Block direct pushes to the default branch, because they would have no reviewed plan. A solo maintainer cannot approve their own PR, so require passing checks rather than an approving review.
