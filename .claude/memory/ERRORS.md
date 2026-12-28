@@ -16,3 +16,8 @@ Format:
 ```
 
 Newest entries at the top.
+
+## 2026-12-23 — gitty (`gitty r`)
+**What happened:** in a throwaway clone, `gitty r` ran `git checkout None`, then committed and tagged a release on `main` without creating the release branches.
+**Cause:** the clone's `origin/HEAD` pointed at a task branch, so gitty did not recognize `main` as trunk, and carried on instead of stopping.
+**Fix/resolution:** fix is in https://github.com/lmeadors/gitty/pull/22 (merged 2026-12-23, and live in the local gitty checkout). Still run `check-release.sh` (modules repo) before pushing a tag.
