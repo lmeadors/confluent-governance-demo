@@ -36,7 +36,8 @@ The README is organized around these, each as a short walkthrough:
 5. **Release a module:** change it, test it on a PR, tag it, and adopt it in development while production stays put.
 6. **Promote:** bump production to the version already proven in development.
 7. **Patch an older version:** development is on 0.2 and production is still on 0.1. Fix 0.1, release `0.1.1` to production, and merge the fix forward.
-8. **Tear down:** destroy domain units first, then governance.
+8. **Bring an environment up or down:** one PR changes its status file. Down destroys domain units first, then governance.
+9. **Remove a domain:** the domain deletes its topics in one PR, then governance deletes its access in another.
 
 ## Decisions
 
@@ -49,7 +50,8 @@ The README is organized around these, each as a short walkthrough:
 - Environments are `development` and `production`. `test` can be added later.
 - Clusters are Basic, with ACLs for topic access. Basic clusters do not support topic-level role bindings. All three domains share one cluster per environment.
 - Everything runs in `us-west-2`. The region is set in one place per team and is not important: changing it means a rebuild, which is routine here.
-- Merging applies development automatically if it is up. Production, if up, waits for approval in GitHub. Merging never brings up an environment that is down.
+- Merging applies development automatically if it is up. Production, if up, waits for approval in GitHub.
+- A file in git says whether each environment should be up, so bringing one up or down is a reviewed PR. No other change brings an environment up.
 
 ## Likely objections
 
@@ -101,11 +103,12 @@ confluent-governance-demo/
 ├── README.md
 ├── .github/
 │   ├── dependabot.yml
-│   └── workflows/                    # plan, apply, up, down
+│   └── workflows/                    # plan, apply
 ├── bootstrap/                        # applied once, by hand
 ├── governance/
 │   ├── root.hcl                      # provider uses the Cloud API key
 │   ├── development/
+│   │   ├── status.hcl                # should this environment be up?
 │   │   ├── platform/terragrunt.hcl
 │   │   ├── customers-access/terragrunt.hcl
 │   │   ├── customers-handoff/terragrunt.hcl
@@ -179,6 +182,10 @@ Roles are separate for each team (governance and each domain) and environment: e
 - Plan every affected unit, using a role that cannot write state or parameters. Plans run without a state lock, since locking writes to the bucket.
 - Post one comment and update it on each push. List destroys and replacements first, then a collapsed full plan for each unit.
 - If the environment is down, say so at the top of the comment. Governance plans then show everything being created. Domain units are only validated, because the credentials they need do not exist.
+- If the PR deletes a unit's folder and the environment is up, plan the destroy from the old commit.
+- If the PR takes an environment down, plan the destroy of every unit in it.
+- A PR that changes a status file changes nothing else, so its plan shows only the environment going up or down.
+- Refuse a PR that deletes a domain's access while that domain still has units in the same environment. They need those credentials to be destroyed.
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
 - Check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. This gives earlier feedback; Confluent's refusal is still the real control.
 - Find domains from the directory layout, not a hardcoded list, so a new domain gets plans and checks without workflow changes.
@@ -187,16 +194,44 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 ### On merge
 
-- Apply development, then wait for approval and apply production. Skip any environment that is down, so merging a Dependabot PR never starts one.
+- Apply development, then wait for approval and apply production. Skip any environment whose status file says down, so merging a Dependabot PR never starts one.
+- Destroy units whose folders were deleted. See "Removing things" below.
 - Make a fresh plan first and compare its resource actions with a fingerprint stored in the PR comment. Stop if they differ. This catches a different set of changes, not a different value inside the same change.
 - Block direct pushes to the default branch, because they would have no reviewed plan. A solo maintainer cannot approve their own PR, so require passing checks rather than an approving review.
 - Allow only one apply at a time per environment.
 
-### On demand
+### Up and down
 
-- **Up:** creates an environment from what is on the default branch: governance first, then the domains. Domains are independent of each other, so their order does not matter.
-- **Down:** destroys it in the reverse order, then confirms that no resources remain in state.
-- Both are started by hand. Up for production needs the same approval as an apply.
+Each environment has a `governance/<environment>/status.hcl`:
+
+```hcl
+locals {
+  up = false
+}
+```
+
+- **Up:** merging a change to `true` creates the environment from what is on the default branch: governance first, then the domains. Domains are independent of each other, so their order does not matter.
+- **Down:** merging a change to `false` destroys it in the reverse order, then confirms that no resources remain in state.
+- Production needs the same approval as any other apply, in both directions.
+- The file says what should exist, not what does. If a run fails partway, the two differ until a retry succeeds.
+- The apply workflow can also be started by hand. It makes an environment match the default branch, and reports any state that still has resources but no folder. It has no up or down choice of its own.
+
+The cost is two extra PRs for each demo, and a down PR that is forgotten leaves the environment running. The AWS budget alert does not see Confluent charges.
+
+### Removing things
+
+Deleting a unit's folder destroys what it created, using the code from before the deletion:
+
+```shell
+terragrunt run --all --filter '[<old>...<new>]' --filter-allow-destroy -- apply
+```
+
+- Tested on 2026-12-28 with Terragrunt 1.2.4, using local state and placeholder resources: the deleted units were destroyed, dependents first, and the others were left alone. Not yet tested with S3 state or Confluent.
+- Without `--filter-allow-destroy`, Terragrunt only warns, still succeeds, and leaves the resources running.
+- `<old>` must be the last commit that was applied successfully, not the previous commit. Otherwise a failed or skipped run loses the deletion. How to record that commit is to be settled when writing the workflow.
+- If the environment is down, there is nothing to destroy.
+- Removing a domain takes two PRs, because each changes one team's configuration: the domain deletes its topics, then governance deletes its `-access` and `-handoff` units. After that, remove the domain from the bootstrap.
+- Removing everything, including AWS, is covered in the [bootstrap README](bootstrap/README.md#removing-everything).
 
 ### Public output
 
@@ -285,10 +320,12 @@ What the tests also showed:
 - [x] Write the bootstrap.
 - [ ] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
 - [ ] Apply the bootstrap and store the Confluent Cloud API key in SSM.
-- [ ] Add the plan, apply, up, and down workflows, and make their checks required on `master`.
+- [ ] Add the plan and apply workflows, and make their checks required on `master`.
+- [ ] Add `platform` with development's status file set to down, then bring it up and take it down again through PRs, before adding any domain.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
-- [ ] Add `platform` in one PR, then onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
+- [ ] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
+- [ ] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed.
 - [ ] Remove the old `modules/`, `global.hcl`, and environment directories.
 
 ### 5. Prove the boundary
@@ -310,6 +347,6 @@ What the tests also showed:
 - [ ] Rewrite the README around the processes above, linking to the real PRs that show each one. Follow each walkthrough from a clean start to confirm it works as written.
 - [ ] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
 - [ ] Implement the items worth keeping from `proposed-claude-changes.md`, then delete that file and this one.
-- [ ] Take both environments down, bring them up from the workflows, and take them down again.
+- [ ] Take both environments down, bring them up through PRs, and take them down again.
 
 The two bugs listed in `CLAUDE.md` (the ignored partition count and the topic that depends on itself) go away with the old module, so they need no separate fix.

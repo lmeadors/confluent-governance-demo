@@ -99,6 +99,54 @@ aws ssm put-parameter --region us-west-2 --type SecureString \
 
 Add its name to `domains` in `terraform.tfvars` and apply.
 
+To remove one, first remove its topics and its access through PRs, in every environment. Those runs need its roles. Then take its name out of `domains` and apply.
+
+## Removing everything
+
+This permanently deletes all Terraform state, including old versions. Anything still running in Confluent would then have to be found and deleted by hand.
+
+1. Take both environments down, and check in the Confluent Cloud console that they are gone.
+2. Move the bootstrap's own state back to your machine, because it is in the bucket you are about to delete:
+
+   ```shell
+   mv backend.tf backend.tf.example
+   terraform init -migrate-state
+   terraform state list   # must still show the resources
+   ```
+
+3. In `main.tf`, delete the `lifecycle` block from `aws_s3_bucket.state` and add `force_destroy = true`, which lets Terraform delete a bucket that is not empty. Then apply, because the setting works only once it is in the state:
+
+   ```shell
+   terraform apply
+   ```
+
+4. If you imported the GitHub OIDC provider, or anything else in the account now uses it, remove it from the state so that it is not deleted:
+
+   ```shell
+   terraform state rm aws_iam_openid_connect_provider.github
+   ```
+
+5. Read the plan, then confirm:
+
+   ```shell
+   terraform destroy
+   ```
+
+6. Delete what was created by hand:
+
+   ```shell
+   aws ssm delete-parameters --region us-west-2 \
+     --names /governance/confluent_cloud_api_key /governance/confluent_cloud_api_secret
+
+   for env in development production; do
+     gh api -X DELETE "repos/lmeadors/confluent-governance-demo/environments/$env"
+   done
+   ```
+
+7. Delete the Cloud API key in the Confluent Cloud console, and the local `terraform.tfstate` files.
+
+Undo the `main.tf` edit rather than committing it.
+
 ## Tests
 
 ```shell
