@@ -1,4 +1,4 @@
-# Rename to backend.tf after the first apply. See the README.
+# Works only once the bucket exists. See the README before the first apply.
 terraform {
   backend "s3" {
     bucket       = "lmeadors-confluent-governance-demo-state"

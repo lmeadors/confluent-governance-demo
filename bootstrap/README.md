@@ -48,7 +48,7 @@ Only `master` can then use the apply roles, and production waits for approval.
 
 ### 2. Check the values
 
-`terraform.tfvars` holds the values specific to this copy. In your own copy, change `state_bucket` there and in `backend.tf.example`, and set `github_subject` to what this prints:
+`terraform.tfvars` holds the values specific to this copy. In your own copy, rename `backend.tf` to `backend.tf.example` until the bucket exists, change `state_bucket` in both files, and set `github_subject` to what this prints:
 
 ```shell
 gh api repos/lmeadors/confluent-governance-demo/actions/oidc/customization/sub --jq .sub_claim_prefix
