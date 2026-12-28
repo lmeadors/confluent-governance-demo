@@ -24,5 +24,11 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - Work lands as one short branch and PR per step, not one long restructure branch. **Why:** the PR history is part of the demo.
   - Automation required: module PRs are tested before merge; live repo PRs get the Terraform plan as a comment; Dependabot keeps everything current.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
+- Partway through step 4 of `restructure-plan.md`. Paused 2026-12-23 because Larry could not sign in to Confluent; the login works again as of 2026-12-28.
+  - Done: modules `0.1.0` released; `bootstrap/` merged but **not applied**. Nothing is deployed in AWS or Confluent.
+  - The Cloud API key in `.envrc` still worked on 2026-12-28. Larry may replace it, so check which key to use before storing it in SSM.
+  - Next, in order: (1) create the `development` and `production` GitHub environments, limited to `master`, with approval on production. Proposed, not yet approved, and must come before the bootstrap is applied. (2) Larry picks an AWS account and logs in; none was set up on the Mac on 2026-12-23, and an empty `AWS_PROFILE` in the shell breaks the AWS CLI. (3) Apply the bootstrap, following its README. (4) Write the plan, apply, up, and down workflows.
+  - Larry declined an `aws_account_id` guard in the bootstrap, so confirm the account with `aws sts get-caller-identity` before applying.
+  - The Confluent CLI was skipped while the login was broken. The Cloud API key with the REST API has covered every check so far.
 
 ## Reference
