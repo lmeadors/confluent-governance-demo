@@ -166,7 +166,7 @@ Each environment has its own schema file, so a schema change is promoted from de
 
 - Governance writes each domain's cluster and schema registry IDs, endpoints, and scoped keys to `/domains/<domain>/<environment>/`. The IDs and endpoints are included because looking them up requires a Cloud API key.
 - `domains/root.hcl` generates a provider block that reads those parameters. It works the same way locally and in CI.
-- The Confluent Cloud API key is stored by hand, once, under `/governance/`.
+- The Confluent Cloud API key is stored by hand, once, under `/governance/`. The workflows read it from there and pass it to the provider through environment variables.
 - GitHub logs in to AWS with OIDC. No credentials are stored in GitHub.
 
 ### Bootstrap
@@ -181,10 +181,10 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 - Plan every affected unit, using a role that cannot write state or parameters. Plans run without a state lock, since locking writes to the bucket.
 - Post one comment and update it on each push. List destroys and replacements first, then a collapsed full plan for each unit.
-- If the environment is down, say so at the top of the comment. Governance plans then show everything being created. Domain units are only validated, because the credentials they need do not exist.
+- Say at the top of the comment whether the environment is up or down. If it is down, governance plans show everything being created. Domain units are only validated, because the credentials they need do not exist.
 - If the PR deletes a unit's folder and the environment is up, plan the destroy from the old commit.
 - If the PR takes an environment down, plan the destroy of every unit in it.
-- A PR that changes a status file changes nothing else, so its plan shows only the environment going up or down.
+- A PR that changes a status file should change nothing else, so its plan shows only the environment going up or down. This is a convention, not a check.
 - Refuse a PR that deletes a domain's access while that domain still has units in the same environment. They need those credentials to be destroyed.
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
 - Check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. This gives earlier feedback; Confluent's refusal is still the real control.
@@ -194,7 +194,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 ### On merge
 
-- Apply development, then wait for approval and apply production. Skip any environment whose status file says down, so merging a Dependabot PR never starts one.
+- Apply development, then wait for approval and apply production. Terragrunt skips any environment whose status file says down (the `exclude` block in `root.hcl`), so merging a Dependabot PR never starts one.
 - Destroy units whose folders were deleted. See "Removing things" below.
 - Make a fresh plan first and compare its resource actions with a fingerprint stored in the PR comment. Stop if they differ. This catches a different set of changes, not a different value inside the same change.
 - Block direct pushes to the default branch, because they would have no reviewed plan. A solo maintainer cannot approve their own PR, so require passing checks rather than an approving review.
@@ -320,8 +320,9 @@ What the tests also showed:
 - [x] Write the bootstrap.
 - [x] Protect the `development` and `production` GitHub environments, before the roles exist. GitHub creates a missing environment with no protection, which would let any branch use the apply roles.
 - [x] Apply the bootstrap and store the Confluent Cloud API key in SSM.
-- [ ] Add the plan and apply workflows, and make their checks required on `master`.
-- [ ] Add `platform` with development's status file set to down, then bring it up and take it down again through PRs, before adding any domain.
+- [x] Add the plan workflow, and `platform` with development's status file set to down. Domain plans, and the checks that need a domain or production, come with the first of each.
+- [ ] Add the apply workflow, and make the plan check required on `master`.
+- [ ] Bring development up and take it down again through PRs, before adding any domain.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [ ] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
