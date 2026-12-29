@@ -8,7 +8,7 @@ A demonstration of how a governance team and several domain teams can share Conf
 
 The process is the point, not the infrastructure. The environments are throwaway and normally down.
 
-> **Still being built.** Governance's side works: development has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)). Domain topics are being added now, and production does not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
+> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production does not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
 
 ## Do not copy these shortcuts
 

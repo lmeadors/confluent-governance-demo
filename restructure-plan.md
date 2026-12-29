@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: the assumptions are tested and the four modules are built. The AWS bootstrap is applied. Nothing is deployed in Confluent yet.
+Status: development is built, with all three domains and their topics. Production is not. The unticked steps below are what is left.
 
 ## Goals
 

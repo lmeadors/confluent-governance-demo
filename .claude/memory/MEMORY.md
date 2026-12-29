@@ -26,10 +26,10 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - Topics get 1 partition in development and 2 in production (decided 2026-12-29). **Why:** 10 are free per Basic cluster on this Confluent organization's older billing model. Stay on this organization; a new one would be on the newer model.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
 - Partway through step 4 of `restructure-plan.md`, which tracks what is done.
-  - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3. Nothing is deployed in Confluent.
+  - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3.
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).
-  - `platform` was brought up and down through PRs on 2026-12-29. Next: onboard each domain in its own governance PR, then add topics.
+  - All three domains and their topics were added to development on 2026-12-29. Whether it is up now is in `governance/development/status.hcl`.
   - Larry dislikes large shell scripts in the workflows. Use Terragrunt's and GitHub's own features first.
 
 ## Reference
