@@ -1,0 +1,63 @@
+# Applies one team's units with that team's own AWS role. Called by apply.yml.
+name: apply team
+
+on:
+  workflow_call:
+    inputs:
+      team:
+        description: governance, or a domain
+        required: true
+        type: string
+      dir:
+        required: true
+        type: string
+      since:
+        description: The last commit that was applied
+        required: true
+        type: string
+
+jobs:
+  development:
+    runs-on: ubuntu-latest
+    environment: development # the AWS role trusts only this
+    env:
+      DIR: ${{ inputs.dir }}
+      SINCE: ${{ inputs.since }}
+      # Makes mise read .terraform-version and .terragrunt-version.
+      MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: terraform,terragrunt
+      TG_NON_INTERACTIVE: "true"
+      TG_NO_COLOR: "true"
+    steps:
+      # Always the latest master, so rerunning an old run cannot roll anything back.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-${{ inputs.team }}-development-apply
+          aws-region: us-west-2
+      - name: Read the Confluent Cloud API key
+        if: inputs.team == 'governance'
+        run: |
+          for name in confluent_cloud_api_key confluent_cloud_api_secret; do
+            value=$(aws ssm get-parameter --with-decryption --name "/governance/$name" --query Parameter.Value --output text)
+            echo "::add-mask::$value"
+            echo "${name^^}=$value" >> "$GITHUB_ENV"
+          done
+      # Terragrunt skips every apply below while status.hcl says down.
+      - name: Apply what changed, and destroy what was deleted
+        # The leading dots add the units that depend on a changed one.
+        run: terragrunt run --all --filter "...[$SINCE...HEAD] | ./$DIR/**" --filter-allow-destroy -- apply -input=false
+      # The directory is gone once a domain has deleted its last unit.
+      - name: Apply everything
+        if: github.event_name == 'workflow_dispatch' && hashFiles(format('{0}/**', inputs.dir)) != ''
+        run: terragrunt run --all --working-dir "$DIR" -- apply -input=false
+      - name: Destroy everything, if the environment should be down
+        if: hashFiles(format('{0}/**', inputs.dir)) != ''
+        run: |
+          if grep -q 'up = false' governance/development/status.hcl; then
+            terragrunt run --all --working-dir "$DIR" -- destroy -input=false
+          fi
