@@ -23,6 +23,7 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - The modules repo uses gitty (https://github.com/lmeadors/gitty) for branches and releases, with no `v` in tags and the version in a plain `VERSION` file (`X.Y.Z-dev`, gitty 1.12.0+). This repo stopped using gitty and dropped its `VERSION` file (decided 2026-12-29). **Why:** it holds live environments, so there is nothing to release.
   - Work lands as one short branch and PR per step, not one long restructure branch. **Why:** the PR history is part of the demo.
   - Automation required: module PRs are tested before merge; live repo PRs get the Terraform plan as a comment; Dependabot keeps everything current.
+  - Topics get 1 partition in development and 2 in production (decided 2026-12-29). **Why:** 10 are free per Basic cluster on this Confluent organization's older billing model. Stay on this organization; a new one would be on the newer model.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
 - Partway through step 4 of `restructure-plan.md`, which tracks what is done.
   - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3. Nothing is deployed in Confluent.

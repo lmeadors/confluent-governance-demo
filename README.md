@@ -60,7 +60,7 @@ locals {
 
 Change it in a PR of its own. Merging `true` creates the environment, which takes a few minutes. **Merging `false` permanently deletes everything in it.** While it is down, other merges create nothing.
 
-An idle Basic cluster should cost nothing, but topics and traffic can. The AWS budget alert does not see Confluent charges, so take an environment down when you are done with it.
+An idle Basic cluster should cost nothing, but topics and traffic can, depending on when your Confluent organization was created: see [Cost](restructure-plan.md#cost). The AWS budget alert does not see Confluent charges, so take an environment down when you are done with it.
 
 ## Working locally
 
