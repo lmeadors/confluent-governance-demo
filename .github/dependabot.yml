@@ -3,11 +3,18 @@ updates:
   # Module versions. One entry for each team and environment, so no PR changes more
   # than one team, and production waits until development has proven a version.
   # Add an entry when you onboard a domain.
+  #
+  # By default Dependabot waits 3 days before proposing a release, in case it turns
+  # out to be bad or compromised. These entries skip that because we publish the
+  # modules ourselves. Remove the cooldown blocks if someone else publishes yours.
   - package-ecosystem: terraform
     directories:
       - "/governance/development/*"
     schedule:
       interval: weekly
+    cooldown:
+      exclude:
+        - "lmeadors/confluent-governance-demo-modules"
     groups:
       governance-development:
         group-by: dependency-name
@@ -17,6 +24,9 @@ updates:
       - "/domains/customers/development/*"
     schedule:
       interval: weekly
+    cooldown:
+      exclude:
+        - "lmeadors/confluent-governance-demo-modules"
     groups:
       customers-development:
         group-by: dependency-name
@@ -26,6 +36,9 @@ updates:
       - "/domains/orders/development/*"
     schedule:
       interval: weekly
+    cooldown:
+      exclude:
+        - "lmeadors/confluent-governance-demo-modules"
     groups:
       orders-development:
         group-by: dependency-name
@@ -35,6 +48,9 @@ updates:
       - "/domains/products/development/*"
     schedule:
       interval: weekly
+    cooldown:
+      exclude:
+        - "lmeadors/confluent-governance-demo-modules"
     groups:
       products-development:
         group-by: dependency-name
