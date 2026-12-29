@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: development is built, with all three domains and their topics. Production is not. The unticked steps below are what is left.
+Status: development and production are built, with all three domains and their topics. The unticked steps below are what is left.
 
 ## Goals
 
@@ -336,8 +336,8 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 ### 6. Build production and prove versioning
 
 - [x] Make the workflows handle production, and refuse a module version newer than development's.
-- [ ] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
-- [ ] Try the development keys against production. They must be refused.
+- [x] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
+- [x] Try the development keys against production. They must be refused. Done on 2026-12-29: 403 from Kafka when asked for production's cluster by ID, and 401 from the schema registry. Both clusters have the same bootstrap address, where development's keys reach development's cluster.
 - [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
 - [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
 
