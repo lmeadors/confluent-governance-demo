@@ -14,6 +14,15 @@ updates:
 
   - package-ecosystem: terraform
     directories:
+      - "/governance/production/*"
+    schedule:
+      interval: weekly
+    groups:
+      governance-production:
+        group-by: dependency-name
+
+  - package-ecosystem: terraform
+    directories:
       - "/domains/customers/development/*"
     schedule:
       interval: weekly

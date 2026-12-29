@@ -8,29 +8,30 @@ A demonstration of how a governance team and several domain teams can share Conf
 
 The process is the point, not the infrastructure. The environments are throwaway and normally down.
 
-> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production does not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
+> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production is being added, and has not been brought up yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
 
 ## Do not copy these shortcuts
 
 This is one person's demo in one repo. These parts are **not** how it should work in real life:
 
-| This demo                                                                                       | Real life                                                                           |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| Governance and all domains share one repo                                                       | One live repo per team, each with its own reviewers                                 |
-| Anyone who can push a branch can run plans for any team                                         | Each repo can assume only its own team's roles                                      |
-| PR plans use the Cloud API key, which has admin rights                                          | Plans use a read-only key                                                           |
-| One AWS account holds everything                                                                | Separate accounts for production and non-production                                 |
-| One person writes, approves, and applies every change                                           | Separate reviewers and approvers                                                    |
-| Governance alone approves read grants                                                           | The domain that owns the data approves too                                          |
-| A domain's Terraform and its applications share one service account                             | Separate service accounts: one manages topics, others only produce or consume       |
-| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval | People have no standing production access; emergency access is temporary and logged |
-| Keys are long-lived and not rotated                                                             | Keys are rotated on a schedule                                                      |
-| Partition and retention limits live only in the module                                          | A policy check in the pipeline enforces them on every plan                          |
+| This demo                                                                                         | Real life                                                                           |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Governance and all domains share one repo                                                         | One live repo per team, each with its own reviewers                                 |
+| Anyone who can push a branch can run plans for any team                                           | Each repo can assume only its own team's roles                                      |
+| PR plans use the Cloud API key, which has admin rights                                            | Plans use a read-only key                                                           |
+| One AWS account holds everything                                                                  | Separate accounts for production and non-production                                 |
+| One person writes, approves, and applies every change                                             | Separate reviewers and approvers                                                    |
+| Governance alone approves read grants                                                             | The domain that owns the data approves too                                          |
+| A domain's Terraform and its applications share one service account                               | Separate service accounts: one manages topics, others only produce or consume       |
+| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval   | People have no standing production access; emergency access is temporary and logged |
+| Approving a production run applies the latest `master`, which may be newer than what was approved | Approval covers one exact commit                                                    |
+| Keys are long-lived and not rotated                                                               | Keys are rotated on a schedule                                                      |
+| Partition and retention limits live only in the module                                            | A policy check in the pipeline enforces them on every plan                          |
 
 ## How it fits together
 
 | Where                                                                                              | What                                                   | Changed by                 |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------|
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------- |
 | [`bootstrap/`](bootstrap/README.md)                                                                | AWS state bucket, GitHub's login to AWS, roles, budget | hand, once                 |
 | `governance/`                                                                                      | each environment's cluster, and each domain's access   | PR                         |
 | `domains/`                                                                                         | each domain's topics and schemas                       | PR                         |
