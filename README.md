@@ -50,9 +50,20 @@ Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OI
 
 Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan.
 
+### Adding a topic with Claude Code
+
+The modules repo has a [Claude Code](https://code.claude.com) skill that writes the files and opens the PR for you. Install it once, from this directory:
+
+```shell
+claude plugin marketplace add lmeadors/confluent-governance-demo-modules#0.2.0 --scope project
+claude plugin install confluent-governance@confluent-governance --scope project
+```
+
+Then ask for what you need, such as "add a topic for orders: order_shipped events, keyed by order_id". It never applies or merges anything.
+
 ## Staying up to date
 
-[Dependabot](.github/dependabot.yml) opens a PR when a new version of the modules is released, with one PR for each team. Each gets a plan like any other change, so you see what an upgrade does before merging it. **If you copy this repo, keep it on:** pinned versions never change by themselves.
+[Dependabot](.github/dependabot.yml) opens a PR when a new version of the modules is released, with one PR for each team. Each gets a plan like any other change, so you see what an upgrade does before merging it. **If you copy this repo, keep it on:** pinned versions never change by themselves. It does not update the skill, so change its version in `.claude/settings.json` when you upgrade the modules.
 
 ## Bringing an environment up or down
 
