@@ -316,10 +316,11 @@ What the tests also showed:
 - [x] Add the apply workflow.
 - [x] Make the plan check required on `master`, with branches up to date.
 - [x] Bring development up and take it down again through PRs, before adding any domain. Done in #17 and #18: about four minutes up, two minutes down.
+- [x] Add Dependabot to this repo, with one entry for each team.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [x] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [x] Run each domain's plans and applies in its own job, with its own AWS role.
-- [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
+- [x] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
 - [ ] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed.
 - [ ] Remove the old `modules/`, `global.hcl`, and environment directories.
 
