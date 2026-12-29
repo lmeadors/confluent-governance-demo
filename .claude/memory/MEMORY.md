@@ -20,7 +20,7 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - Domains are `customers`, `products`, and `orders` (decided 2026-12-22); `orders` reads the other two through read grants that governance issues. `clickstream` is dropped. **Why:** an isolated domain shows only half of governance; controlled sharing is the more realistic part.
   - State goes in S3, and governance hands credentials to domains through SSM Parameter Store. **Why:** CI cannot read local state or a local file. Demo shortcuts must be VERY CLEARLY documented as NOT how it should work in real life, because people copy samples.
   - Basic clusters with prefixed ACLs, not RBAC on Standard. This repo becomes the live repo, renamed `confluent-governance-demo`; modules go in a new public repo, `confluent-governance-demo-modules`.
-  - The modules repo uses gitty (https://github.com/lmeadors/gitty) for branches and releases, with no `v` in tags and the version in a plain `VERSION` file (`X.Y.Z-dev`, gitty 1.12.0+). This repo's `VERSION` file and `X.Y/...` branches come from gitty too.
+  - The modules repo uses gitty (https://github.com/lmeadors/gitty) for branches and releases, with no `v` in tags and the version in a plain `VERSION` file (`X.Y.Z-dev`, gitty 1.12.0+). This repo stopped using gitty and dropped its `VERSION` file (decided 2026-12-29). **Why:** it holds live environments, so there is nothing to release.
   - Work lands as one short branch and PR per step, not one long restructure branch. **Why:** the PR history is part of the demo.
   - Automation required: module PRs are tested before merge; live repo PRs get the Terraform plan as a comment; Dependabot keeps everything current.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
@@ -28,7 +28,7 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3. Nothing is deployed in Confluent.
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).
-  - Next: make the plan check required, then bring `platform` up and down through PRs.
+  - `platform` was brought up and down through PRs on 2026-12-29. Next: onboard each domain in its own governance PR, then add topics.
   - Larry dislikes large shell scripts in the workflows. Use Terragrunt's and GitHub's own features first.
 
 ## Reference
