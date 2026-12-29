@@ -1,0 +1,101 @@
+# Applies one environment. Called by apply.yml and apply-production.yml.
+name: apply environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Domains need the keys governance creates, so governance goes first on the way
+# up and last on the way down.
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # find the last successful run
+      contents: read
+    outputs:
+      since: ${{ steps.find.outputs.since }}
+      domains: ${{ steps.find.outputs.domains }}
+      up: ${{ steps.find.outputs.up }}
+      active: ${{ steps.find.outputs.active }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the last applied commit, and the domains in it or in master
+        id: find
+        run: |
+          # GITHUB_WORKFLOW is the calling workflow, so each environment has its own.
+          since=$(gh run list --workflow "$GITHUB_WORKFLOW" --branch master --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+          since=${since:-$(git rev-parse HEAD^)}
+          status=governance/$ENVIRONMENT/status.hcl
+          up=$(grep -oE 'true|false' "$status" || echo false)
+          # Down, and was already down at the last successful run: nothing to do.
+          active=true
+          if [ "$up" = false ] && [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$(git log --format=%h "$since..HEAD" -- "$status")" ]; then
+            active=false
+          fi
+          {
+            echo "since=$since"
+            echo "domains=$({ git ls-tree -rd --name-only "$since"; git ls-tree -rd --name-only HEAD; } | sed -nE "s#^domains/([^/]+)/$ENVIRONMENT\$#\1#p" | sort -u | jq -Rnc '[inputs]')"
+            echo "up=$up"
+            echo "active=$active"
+          } | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: ${{ inputs.environment }}
+
+  domains-down:
+    needs: find
+    if: needs.find.outputs.active == 'true' && needs.find.outputs.up == 'false' && needs.find.outputs.domains != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJson(needs.find.outputs.domains) }}
+    permissions:
+      contents: read
+      id-token: write # log in to AWS
+    uses: ./.github/workflows/apply-team.yml
+    with:
+      team: ${{ matrix.domain }}
+      environment: ${{ inputs.environment }}
+      dir: domains/${{ matrix.domain }}/${{ inputs.environment }}
+      since: ${{ needs.find.outputs.since }}
+
+  governance:
+    needs: [find, domains-down]
+    if: ${{ !failure() && !cancelled() && needs.find.outputs.active == 'true' }} # also runs when domains-down was skipped
+    permissions:
+      contents: read
+      id-token: write # log in to AWS
+    uses: ./.github/workflows/apply-team.yml
+    with:
+      team: governance
+      environment: ${{ inputs.environment }}
+      dir: governance/${{ inputs.environment }}
+      since: ${{ needs.find.outputs.since }}
+
+  domains-up:
+    needs: [find, governance]
+    if: ${{ !failure() && !cancelled() && needs.find.outputs.up == 'true' && needs.find.outputs.domains != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJson(needs.find.outputs.domains) }}
+    permissions:
+      contents: read
+      id-token: write # log in to AWS
+    uses: ./.github/workflows/apply-team.yml
+    with:
+      team: ${{ matrix.domain }}
+      environment: ${{ inputs.environment }}
+      dir: domains/${{ matrix.domain }}/${{ inputs.environment }}
+      since: ${{ needs.find.outputs.since }}

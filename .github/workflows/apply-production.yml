@@ -1,0 +1,32 @@
+# Separate from development's workflow, so a run waiting for approval does not
+# hold up development.
+name: apply production
+
+on:
+  push:
+    branches:
+      - master
+    # Only what can change production, so other merges do not ask for approval.
+    paths:
+      - governance/*.hcl
+      - governance/production/**
+      - domains/*.hcl
+      - domains/*/production/**
+  # Applies every unit, not only changed ones, to make production match master.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-production
+
+jobs:
+  production:
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/apply-environment.yml
+    with:
+      environment: production

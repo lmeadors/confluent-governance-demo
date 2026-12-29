@@ -46,7 +46,7 @@ Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OI
 
 1. Branch, change the configuration, and open a PR to `master`.
 2. The `plan` workflow comments on the PR with what would change. It must pass, on an up-to-date branch, before merging.
-3. Merge. The `apply` workflow applies the change to development, if development is up.
+3. Merge. The `apply` workflow applies the change to development, if development is up. A change to production runs `apply production` instead, which waits for approval in GitHub.
 
 Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan.
 

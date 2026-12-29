@@ -1,4 +1,4 @@
-# Applies one team's units with that team's own AWS role. Called by apply.yml.
+# Applies one team's units with that team's own AWS role. Called by apply-environment.yml.
 name: apply team
 
 on:
@@ -6,6 +6,9 @@ on:
     inputs:
       team:
         description: governance, or a domain
+        required: true
+        type: string
+      environment:
         required: true
         type: string
       dir:
@@ -17,10 +20,12 @@ on:
         type: string
 
 jobs:
-  development:
+  apply:
     runs-on: ubuntu-latest
-    environment: development # the AWS role trusts only this
+    # The AWS role trusts only this. Production's waits for approval.
+    environment: ${{ inputs.environment }}
     env:
+      ENVIRONMENT: ${{ inputs.environment }}
       DIR: ${{ inputs.dir }}
       SINCE: ${{ inputs.since }}
       # Makes mise read .terraform-version and .terragrunt-version.
@@ -37,7 +42,7 @@ jobs:
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-${{ inputs.team }}-development-apply
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-${{ inputs.team }}-${{ inputs.environment }}-apply
           aws-region: us-west-2
       - name: Read the Confluent Cloud API key
         if: inputs.team == 'governance'
@@ -58,6 +63,6 @@ jobs:
       - name: Destroy everything, if the environment should be down
         if: hashFiles(format('{0}/**', inputs.dir)) != ''
         run: |
-          if grep -q 'up = false' governance/development/status.hcl; then
+          if grep -q 'up = false' "governance/$ENVIRONMENT/status.hcl"; then
             terragrunt run --all --working-dir "$DIR" -- destroy -input=false
           fi
