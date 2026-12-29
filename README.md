@@ -61,6 +61,16 @@ claude plugin install confluent-governance@confluent-governance --scope project
 
 Then ask for what you need, such as "add a topic for orders: order_shipped events, keyed by order_id". It never applies or merges anything.
 
+## Checking the boundary
+
+[`examples/check_boundary.py`](examples/check_boundary.py) uses the `orders` team's real credentials to show what it can and cannot do. It reads the topics it was granted, then tries to write to them, create topics under other names, and read other teams' keys and state. Each of those must be refused.
+
+It needs development to be up, and an AWS login that may assume the development roles (`maintainer_arn` in the [bootstrap](bootstrap/README.md)). mise fetches [uv](https://docs.astral.sh/uv/), which installs the Python packages:
+
+```shell
+mise exec uv -- uv run examples/check_boundary.py
+```
+
 ## Staying up to date
 
 [Dependabot](.github/dependabot.yml) opens a PR when a new version of the modules is released, with one PR for each team. Each gets a plan like any other change, so you see what an upgrade does before merging it. **If you copy this repo, keep it on:** pinned versions never change by themselves. It does not update the skill, so change its version in `.claude/settings.json` when you upgrade the modules.
@@ -103,12 +113,8 @@ Leave applying to the workflow.
 You need an AWS account, a Confluent Cloud account, and a Cloud API key that can manage the whole organization (`OrganizationAdmin`).
 
 1. Follow the [bootstrap README](bootstrap/README.md). Protect the GitHub environments **before** applying it.
-2. Set `bucket` in `governance/root.hcl` to your state bucket.
+2. Set `bucket` in `governance/root.hcl` and `domains/root.hcl` to your state bucket.
 3. Add a GitHub Actions variable named `AWS_ACCOUNT_ID`.
 4. Require PRs and the `plan` check on `master`.
 
 The bootstrap README also covers removing everything.
-
-## The old sample
-
-This repo used to be `terraform-samples`. That sample is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
