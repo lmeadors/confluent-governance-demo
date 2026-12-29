@@ -33,7 +33,7 @@ This is one person's demo in one repo. These parts are **not** how it should wor
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------|
 | [`bootstrap/`](bootstrap/README.md)                                                                | AWS state bucket, GitHub's login to AWS, roles, budget | hand, once                 |
 | `governance/`                                                                                      | each environment's cluster, and each domain's access   | PR                         |
-| `domains/`                                                                                          | each domain's topics and schemas                       | PR                         |
+| `domains/`                                                                                         | each domain's topics and schemas                       | PR                         |
 | [confluent-governance-demo-modules](https://github.com/lmeadors/confluent-governance-demo-modules) | the Terraform modules, pinned here by version          | PR and release, over there |
 
 There are three domains. `customers` and `products` each own one topic. `orders` owns one too, and reads theirs only where governance has granted it.
