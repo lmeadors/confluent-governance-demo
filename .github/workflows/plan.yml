@@ -48,8 +48,9 @@ jobs:
       - name: Plan
         shell: bash # fails if terragrunt fails, not only tee
         run: |
-          # Units the PR changes, and units it deletes, which are planned as destroys.
-          what=(--filter "[HEAD^1...HEAD] | ./$ENV_DIR/**" --filter-allow-destroy -- plan)
+          # Units the PR changes, units that depend on those (the leading dots), and
+          # units it deletes, which are planned as destroys.
+          what=(--filter "...[HEAD^1...HEAD] | ./$ENV_DIR/**" --filter-allow-destroy -- plan)
           # Going from up to down destroys everything.
           if git show "HEAD^1:$ENV_DIR/status.hcl" | grep -q 'up = true' && grep -q 'up = false' "$ENV_DIR/status.hcl"; then
             what=(--working-dir "$ENV_DIR" -- plan -destroy)
