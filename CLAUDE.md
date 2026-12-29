@@ -27,7 +27,7 @@ Formatting: `terraform fmt -recursive modules` for `.tf` files; `terragrunt hcl 
 
 `governance/` is also part of the new layout. `.github/workflows/plan.yml` comments each PR with its plan, and `apply.yml` applies it on merge or destroys the environment if it should be down. To plan locally, run `terragrunt plan -lock=false` in a unit's directory, with `CONFLUENT_CLOUD_API_KEY`, `CONFLUENT_CLOUD_API_SECRET`, and an AWS login set. Whether an environment should exist is set in `governance/<env>/status.hcl`; change that file in a PR of its own. While it says down, `governance/root.hcl` makes Terragrunt skip applies. Prefer Terragrunt's own features to scripts in the workflows.
 
-The old layout has no automated tests. `test/` is a deployment environment, not a test suite. `VERSION` holds the project version for [gitty](https://github.com/lmeadors/gitty) (1.12.0 or later), which also creates the `X.Y/master` and `X.Y/releases` branches.
+The old layout has no automated tests. `test/` is a deployment environment, not a test suite. This repo has no releases: `master` is what is live, and each unit pins a module version. Use plain git branches, not gitty. The `1.x` tags and branches are the old layout's history; keep them.
 
 The module requires `confluent_cloud_api_key` and `confluent_cloud_api_secret`, which nothing in the repo sets. Supply them as `TF_VAR_confluent_cloud_api_key` and `TF_VAR_confluent_cloud_api_secret` (`.envrc` is gitignored).
 
