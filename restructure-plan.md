@@ -261,6 +261,7 @@ The repos are public, so plan comments and workflow logs are too. Terraform mask
 Expected: a few cents a month on AWS, and nothing on Confluent while the clusters are idle.
 
 - Use Basic clusters and Stream Governance Essentials only. All domains share one cluster per environment; extra service accounts and keys cost nothing.
+- Use 1 partition per topic in development and 2 in production: 9 in total. This Confluent organization predates April 16, 2024, so it is on the [older billing model](https://docs.confluent.io/cloud/current/billing/legacy-billing.html), where a Basic cluster's first 10 partitions are free. Newer organizations are billed by capacity (eCKU) instead, and may pay for any cluster that has a topic.
 - Use standard SSM parameters with the default AWS key. Avoid Secrets Manager and customer-managed KMS keys, which have monthly fees.
 - Use S3's own lock file rather than a DynamoDB table.
 - Set a low AWS budget alert, around $2.
@@ -330,7 +331,7 @@ What the tests also showed:
 
 ### 6. Build production and prove versioning
 
-- [ ] Add production with 10 partitions on `orders.order_placed`, and confirm that the topic has 10.
+- [ ] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
 - [ ] Try the development keys against production. They must be refused.
 - [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
 - [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
