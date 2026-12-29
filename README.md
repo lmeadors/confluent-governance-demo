@@ -8,7 +8,7 @@ A demonstration of how a governance team and several domain teams can share Conf
 
 The process is the point, not the infrastructure. The environments are throwaway and normally down.
 
-> **Still being built.** Governance's side works: development has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)). Domain topics and production do not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
+> **Still being built.** Governance's side works: development has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)). Domain topics are being added now, and production does not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
 
 ## Do not copy these shortcuts
 
@@ -33,10 +33,12 @@ This is one person's demo in one repo. These parts are **not** how it should wor
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------|
 | [`bootstrap/`](bootstrap/README.md)                                                                | AWS state bucket, GitHub's login to AWS, roles, budget | hand, once                 |
 | `governance/`                                                                                      | each environment's cluster, and each domain's access   | PR                         |
-| `domains/` (not built yet)                                                                         | each domain's topics and schemas                       | PR                         |
+| `domains/`                                                                                         | each domain's topics and schemas                       | PR                         |
 | [confluent-governance-demo-modules](https://github.com/lmeadors/confluent-governance-demo-modules) | the Terraform modules, pinned here by version          | PR and release, over there |
 
-Three domains are planned. `customers` and `products` each own one topic. `orders` owns one too, and reads theirs only where governance has granted it.
+There are three domains. `customers` and `products` each own one topic. `orders` owns one too, and reads theirs only where governance has granted it.
+
+Topics are named `<domain>.<topic>`, such as `orders.order_placed`. The dot marks who owns the topic, and Confluent enforces it. The underscore only separates words for people.
 
 Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OIDC), so it stores no keys. The Confluent Cloud API key is in AWS SSM Parameter Store.
 
