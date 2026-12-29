@@ -103,7 +103,7 @@ confluent-governance-demo/
 ├── README.md
 ├── .github/
 │   ├── dependabot.yml
-│   └── workflows/                    # plan, apply
+│   └── workflows/                    # plan, apply, and apply-team, which apply calls for each team
 ├── bootstrap/                        # applied once, by hand
 ├── governance/
 │   ├── root.hcl                      # provider uses the Cloud API key
@@ -189,7 +189,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 - A PR that changes a status file should change nothing else, so its plan shows only the environment going up or down. This is a convention, not a check.
 - Refuse a PR that deletes a domain's access while that domain still has units in the same environment. They need those credentials to be destroyed.
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
-- Check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. This gives earlier feedback; Confluent's refusal is still the real control.
+- Later, if wanted: check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. The `topic` module already adds the prefix, so this matters only to a team that skips the module.
 - Find domains from the directory layout, not a hardcoded list, so a new domain gets plans and checks without workflow changes.
 - Skip `examples/scope-violation`, which is run by hand.
 - PRs from forks get no credentials and no plan.
@@ -317,7 +317,8 @@ What the tests also showed:
 - [x] Make the plan check required on `master`, with branches up to date.
 - [x] Bring development up and take it down again through PRs, before adding any domain. Done in #17 and #18: about four minutes up, two minutes down.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
-- [ ] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
+- [x] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
+- [x] Run each domain's plans and applies in its own job, with its own AWS role.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
 - [ ] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed.
 - [ ] Remove the old `modules/`, `global.hcl`, and environment directories.
