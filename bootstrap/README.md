@@ -18,7 +18,7 @@ The AWS resources that everything else depends on. Applied once, by hand, with a
 
 The maintainer can also assume any development role from a laptop, to test what a team can really do.
 
-**Not how it should work in real life:** any pull request from a branch in this repo can use every plan role, including governance's, which can read the Cloud API key. See the demo shortcuts in [restructure-plan.md](../restructure-plan.md).
+**Not how it should work in real life:** any pull request from a branch in this repo can use every plan role, including governance's, which can read the Cloud API key. See the [demo shortcuts](../README.md#do-not-copy-these-shortcuts).
 
 ## Setting it up
 

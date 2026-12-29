@@ -263,22 +263,9 @@ Expected: a few cents a month on AWS, and nothing on Confluent while the cluster
 - Set a low AWS budget alert, around $2.
 - Never create real infrastructure on a schedule.
 
-## Demo shortcuts to document
+## Demo shortcuts
 
-This table goes near the top of the README:
-
-| This demo                                                                                       | Real life                                                                           |
-|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| Governance and all domains share one repo                                                       | One live repo per team, each with its own reviewers                                 |
-| Anyone who can push a branch can run plans for any team                                         | Each repo can assume only its own team's roles                                      |
-| PR plans use the Cloud API key, which has admin rights                                          | Plans use a read-only key                                                           |
-| One AWS account holds everything                                                                | Separate accounts for production and non-production                                 |
-| One person writes, approves, and applies every change                                           | Separate reviewers and approvers                                                    |
-| Governance alone approves read grants                                                           | The domain that owns the data approves too                                          |
-| A domain's Terraform and its applications share one service account                             | Separate service accounts: one manages topics, others only produce or consume       |
-| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval | People have no standing production access; emergency access is temporary and logged |
-| Keys are long-lived and not rotated                                                             | Keys are rotated on a schedule                                                      |
-| Partition and retention limits live only in the module                                          | A policy check in the pipeline enforces them on every plan                          |
+Listed in the [README](README.md#do-not-copy-these-shortcuts), where people who might copy this will see them.
 
 ## Steps
 

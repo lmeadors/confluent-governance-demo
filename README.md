@@ -1,72 +1,97 @@
-> **Being restructured.** This repo (formerly `terraform-samples`) is becoming
-> `confluent-governance-demo`, a live repo whose modules move to
-> `confluent-governance-demo-modules`. See [restructure-plan.md](restructure-plan.md).
-> The layout described below is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
+# confluent-governance-demo
 
-# 1.2 sample - making a few more CC environments with terragrunt
+A demonstration of how a governance team and several domain teams can share Confluent Cloud safely, using Terraform, Terragrunt, and GitHub Actions.
 
-This is an example of how to create multiple CC environments that can be used 
-as a starting point to build out a real usable set of environments.
+- **Governance** creates the Kafka cluster, and gives each domain access to its own topics and schemas and nothing else.
+- **Domain teams** create their own topics and schemas with the limited credentials governance hands them.
+- **Every change is a pull request.** The plan is posted on the PR, and merging applies it.
 
-In this version, we are creating multiple environments that each have:
-- a single kafka cluster (with a service account and API keys)
-- a single schema registry cluster (with a service account and API keys)
-- a single topic
-- a single schema
+The process is the point, not the infrastructure. The environments are throwaway and normally down.
 
-## this iteration...
+> **Still being built.** Governance's side works: development has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)). Domain topics and production do not exist yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
 
-In this iteration, we created a test and production environments using terragrunt.
+## Do not copy these shortcuts
 
-### what did we do?
+This is one person's demo in one repo. These parts are **not** how it should work in real life:
 
-Surprisingly little! This is what has made me a believer in terragrunt.
+| This demo                                                                                       | Real life                                                                           |
+|-------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| Governance and all domains share one repo                                                       | One live repo per team, each with its own reviewers                                 |
+| Anyone who can push a branch can run plans for any team                                         | Each repo can assume only its own team's roles                                      |
+| PR plans use the Cloud API key, which has admin rights                                          | Plans use a read-only key                                                           |
+| One AWS account holds everything                                                                | Separate accounts for production and non-production                                 |
+| One person writes, approves, and applies every change                                           | Separate reviewers and approvers                                                    |
+| Governance alone approves read grants                                                           | The domain that owns the data approves too                                          |
+| A domain's Terraform and its applications share one service account                             | Separate service accounts: one manages topics, others only produce or consume       |
+| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval | People have no standing production access; emergency access is temporary and logged |
+| Keys are long-lived and not rotated                                                             | Keys are rotated on a schedule                                                      |
+| Partition and retention limits live only in the module                                          | A policy check in the pipeline enforces them on every plan                          |
 
-```shell
-├── global.hcl
-├── development
-│   ├── confluent-cloud
-│   │   └── terragrunt.hcl
-│   └── environment.hcl
-└── modules
-    └── tf-confluent-cloud
-        ├── main.tf
-        ├── outputs.tf
-        ├── schema
-        │   └── ecommerce_user_event.avsc
-        └── variables.tf
+## How it fits together
+
+| Where                                                                                              | What                                                   | Changed by                 |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------|
+| [`bootstrap/`](bootstrap/README.md)                                                                | AWS state bucket, GitHub's login to AWS, roles, budget | hand, once                 |
+| `governance/`                                                                                      | each environment's cluster, and each domain's access   | PR                         |
+| `domains/` (not built yet)                                                                         | each domain's topics and schemas                       | PR                         |
+| [confluent-governance-demo-modules](https://github.com/lmeadors/confluent-governance-demo-modules) | the Terraform modules, pinned here by version          | PR and release, over there |
+
+Three domains are planned. `customers` and `products` each own one topic. `orders` owns one too, and reads theirs only where governance has granted it.
+
+Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OIDC), so it stores no keys. The Confluent Cloud API key is in AWS SSM Parameter Store.
+
+## Making a change
+
+1. Branch, change the configuration, and open a PR to `master`.
+2. The `plan` workflow comments on the PR with what would change. It must pass, on an up-to-date branch, before merging.
+3. Merge. The `apply` workflow applies the change to development, if development is up.
+
+Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan.
+
+## Bringing an environment up or down
+
+Each environment has a status file, such as `governance/development/status.hcl`:
+
+```hcl
+locals {
+  up = false
+}
 ```
 
-Next, I create a `test/confluent-cloud` directory and copied the 
-`development/confluent-cloud/terragrunt.hcl` file into it. No changes were 
-needed to it yet.
+Change it in a PR of its own. Merging `true` creates the environment, which takes a few minutes. **Merging `false` permanently deletes everything in it.** While it is down, other merges create nothing.
 
-Now, lets say that I want to create a production environment. I would copy the 
-same files and make the same changes, but what if I want to change the 
-partition count of my topic to 10 instead of 1 ... but only in production?
+An idle Basic cluster should cost nothing, but topics and traffic can. The AWS budget alert does not see Confluent charges, so take an environment down when you are done with it.
 
-My module doesn't allow that yet, but it is easy to add. I just need to add a 
-variable in my module and then set it in the appropriate files:
+## Working locally
 
-- modules/tf-confluent-cloud/variables.tf
-    - define the variable here
-- modules/tf-confluent-cloud/main.tf
-    - use the value here
-- global.hcl
-    - set the default value here
-- production/confluent-cloud/terragrunt.hcl
-    - set the production specific value here
+[mise](https://mise.jdx.dev) installs the pinned Terraform and Terragrunt versions:
 
-Now, when I run `terragrunt apply` in the production directory, it will use the value 10; in all other
-environments, it will use the default value of 1.
+```shell
+mise settings add idiomatic_version_file_enable_tools terraform
+mise settings add idiomatic_version_file_enable_tools terragrunt
+mise install
+```
 
-> NOTE: I use AWS, but you can use whatever you want. If you come up with a 
-> clever way to do this in another cloud (azure of gcp), please let me know! I 
-> would love to incorporate it into this work.
+To plan without changing anything, log in to AWS, set `CONFLUENT_CLOUD_API_KEY` and `CONFLUENT_CLOUD_API_SECRET`, then:
 
-## up next...
+```shell
+cd governance/development/platform
+terragrunt plan -lock=false
+```
 
-In our next iteration...more environments!
+Leave applying to the workflow.
 
-We will add test and production environments. We will also add a few more 
-variables for those environments for things like partition counts and the like.
+## Running your own copy
+
+You need an AWS account, a Confluent Cloud account, and a Cloud API key that can manage the whole organization (`OrganizationAdmin`).
+
+1. Follow the [bootstrap README](bootstrap/README.md). Protect the GitHub environments **before** applying it.
+2. Set `bucket` in `governance/root.hcl` to your state bucket.
+3. Add a GitHub Actions variable named `AWS_ACCOUNT_ID`.
+4. Require PRs and the `plan` check on `master`.
+
+The bootstrap README also covers removing everything.
+
+## The old layout
+
+This repo used to be `terraform-samples`. `modules/`, `development/`, `test/`, `production/`, and `global.hcl` in the top directory, and `spike/`, are left over from before the restructure and will be removed. The old sample is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
