@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "Customer",
+  "namespace": "customers",
+  "doc": "The current state of one customer. The message key is customer_id.",
+  "fields": [
+    { "name": "customer_id", "type": "string" },
+    { "name": "name", "type": "string" },
+    { "name": "country", "type": "string", "doc": "ISO 3166-1 alpha-2 code, such as US" },
+    { "name": "updated_at", "type": { "type": "long", "logicalType": "timestamp-millis" } }
+  ]
+}
