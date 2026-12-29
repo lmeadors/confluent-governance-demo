@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "confluent-governance": {
+      "source": {
+        "source": "github",
+        "repo": "lmeadors/confluent-governance-demo-modules",
+        "ref": "0.2.0"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "confluent-governance@confluent-governance": true
+  }
+}
