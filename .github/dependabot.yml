@@ -57,6 +57,15 @@ updates:
       products-development:
         group-by: dependency-name
 
+  - package-ecosystem: terraform
+    directories:
+      - "/domains/products/production/*"
+    schedule:
+      interval: weekly
+    groups:
+      products-production:
+        group-by: dependency-name
+
   # Providers in the bootstrap. Apply these by hand after merging.
   - package-ecosystem: terraform
     directory: "/bootstrap"
