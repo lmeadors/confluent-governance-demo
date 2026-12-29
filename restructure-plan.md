@@ -322,7 +322,7 @@ What the tests also showed:
 - [x] Run each domain's plans and applies in its own job, with its own AWS role.
 - [x] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
 - [ ] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed.
-- [ ] Remove the old `modules/`, `global.hcl`, and environment directories.
+- [x] Remove the old `modules/`, `global.hcl`, environment directories, and `spike/`.
 
 ### 5. Prove the boundary
 
@@ -344,5 +344,3 @@ What the tests also showed:
 - [ ] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
 - [ ] Implement the items worth keeping from `proposed-claude-changes.md`, then delete that file and this one.
 - [ ] Take both environments down, bring them up through PRs, and take them down again.
-
-The two bugs listed in `CLAUDE.md` (the ignored partition count and the topic that depends on itself) go away with the old module, so they need no separate fix.

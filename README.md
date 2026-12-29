@@ -109,6 +109,6 @@ You need an AWS account, a Confluent Cloud account, and a Cloud API key that can
 
 The bootstrap README also covers removing everything.
 
-## The old layout
+## The old sample
 
-This repo used to be `terraform-samples`. `modules/`, `development/`, `test/`, `production/`, and `global.hcl` in the top directory, and `spike/`, are left over from before the restructure and will be removed. The old sample is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
+This repo used to be `terraform-samples`. That sample is preserved at tag [`1.2.0`](https://github.com/lmeadors/confluent-governance-demo/tree/1.2.0).
