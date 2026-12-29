@@ -65,10 +65,10 @@ Then ask for what you need, such as "add a topic for orders: order_shipped event
 
 [`examples/check_boundary.py`](examples/check_boundary.py) uses the `orders` team's real credentials to show what it can and cannot do. It reads the topics it was granted, then tries to write to them, create topics under other names, and read other teams' keys and state. Each of those must be refused.
 
-It needs [uv](https://docs.astral.sh/uv/), development to be up, and an AWS login that may assume the development roles (`maintainer_arn` in the [bootstrap](bootstrap/README.md)):
+It needs development to be up, and an AWS login that may assume the development roles (`maintainer_arn` in the [bootstrap](bootstrap/README.md)). mise fetches [uv](https://docs.astral.sh/uv/), which installs the Python packages:
 
 ```shell
-uv run examples/check_boundary.py
+mise exec uv -- uv run examples/check_boundary.py
 ```
 
 ## Staying up to date

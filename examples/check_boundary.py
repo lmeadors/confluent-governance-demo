@@ -7,7 +7,7 @@
 Run it while development is up, with an AWS login that may assume the development roles
 (maintainer_arn in bootstrap/):
 
-    uv run examples/check_boundary.py
+    mise exec uv -- uv run examples/check_boundary.py
 
 It writes one test record each to customers.customer and products.product, then deletes them.
 """
