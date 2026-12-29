@@ -107,6 +107,8 @@ confluent-governance-demo/
 ├── bootstrap/                        # applied once, by hand
 ├── governance/
 │   ├── root.hcl                      # provider uses the Cloud API key
+│   ├── access.hcl                    # shared by the -access units
+│   ├── handoff.hcl                   # shared by the -handoff units
 │   ├── development/
 │   │   ├── status.hcl                # should this environment be up?
 │   │   ├── platform/terragrunt.hcl
@@ -148,7 +150,7 @@ Each environment has its own schema file, so a schema change is promoted from de
 ### Rules that keep the boundary real
 
 1. Governance and domains never share a parent config.
-2. Domain units never use a Terragrunt `dependency` on governance or on another domain, because that reads their state, which contains keys. Dependencies within governance are fine, but need mock outputs for `plan` and `validate`, or an access unit cannot be planned before `platform` exists.
+2. Domain units never use a Terragrunt `dependency` on governance or on another domain, because that reads their state, which contains keys. Dependencies within governance are fine, but need mock outputs for `plan`, `validate`, and `destroy`, or a unit cannot be planned before `platform` exists or destroyed again after it is gone. Never for `apply`.
 3. The cluster admin key is never handed to a domain.
 4. Each domain's AWS roles can read only that domain's SSM path and state.
 5. One PR changes one team's configuration: governance, or a single domain. A check enforces this, because a domain plan cannot see governance changes that have not been applied.
@@ -224,10 +226,11 @@ The cost is two extra PRs for each demo, and a down PR that is forgotten leaves 
 Deleting a unit's folder destroys what it created, using the code from before the deletion:
 
 ```shell
-terragrunt run --all --filter '[<old>...<new>]' --filter-allow-destroy -- apply
+terragrunt run --all --filter '...[<old>...<new>]' --filter-allow-destroy -- apply
 ```
 
 - Tested on 2026-12-28 with Terragrunt 1.2.4, using local state and placeholder resources: the deleted units were destroyed, dependents first, and the others were left alone. Not yet tested with S3 state or Confluent.
+- The leading `...` also selects units that depend on a changed one, so replacing the cluster updates every domain's access and parameters.
 - Without `--filter-allow-destroy`, Terragrunt only warns, still succeeds, and leaves the resources running.
 - `<old>` is the commit of the last successful apply run, which the workflow looks up in GitHub. Using the previous commit would lose a deletion when a run fails or is skipped.
 - If the environment is down, there is nothing to destroy.
@@ -323,8 +326,8 @@ What the tests also showed:
 - [x] Apply the bootstrap and store the Confluent Cloud API key in SSM.
 - [x] Add the plan workflow, and `platform` with development's status file set to down. Domain plans, and the checks that need a domain or production, come with the first of each.
 - [x] Add the apply workflow.
-- [ ] Make the plan check required on `master`, with branches up to date.
-- [ ] Bring development up and take it down again through PRs, before adding any domain.
+- [x] Make the plan check required on `master`, with branches up to date.
+- [x] Bring development up and take it down again through PRs, before adding any domain. Done in #17 and #18: about four minutes up, two minutes down.
 - [ ] Confirm that a Dependabot PR can log in to AWS with OIDC. If not, its PRs need another way to get credentials.
 - [ ] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [ ] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
