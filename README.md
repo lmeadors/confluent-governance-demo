@@ -8,7 +8,7 @@ A demonstration of how a governance team and several domain teams can share Conf
 
 The process is the point, not the infrastructure. The environments are throwaway and normally down.
 
-> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production is being added, and has not been brought up yet. [restructure-plan.md](restructure-plan.md) has the full design and what is done.
+> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production works too, and was first brought up in [#42](https://github.com/lmeadors/confluent-governance-demo/pull/42). [restructure-plan.md](restructure-plan.md) has the full design and what is done.
 
 ## Do not copy these shortcuts
 
@@ -61,6 +61,10 @@ claude plugin install confluent-governance@confluent-governance --scope project
 ```
 
 Then ask for what you need, such as "add a topic for orders: order_shipped events, keyed by order_id". It never applies or merges anything.
+
+## Separate keys for each environment
+
+Development's keys do not work in production, or the other way around. But both clusters can have the same bootstrap address, and then **the key decides which one you reach**. An application in production that is given development's keys gets no error: it connects, and uses development's data. Check the cluster ID, not the address, to tell which environment you are in.
 
 ## Checking the boundary
 
