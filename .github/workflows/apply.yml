@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - master
-  # Applies every unit, not only changed ones, to make the environment match master.
+  # Applies every unit, not only changed ones, to make development match master.
   workflow_dispatch:
 
 permissions:
@@ -15,77 +15,12 @@ permissions:
 concurrency:
   group: apply
 
-# Domains need the keys governance creates, so governance goes first on the way
-# up and last on the way down.
 jobs:
-  find:
-    runs-on: ubuntu-latest
+  development:
     permissions:
-      actions: read # find the last successful run
+      actions: read
       contents: read
-    outputs:
-      since: ${{ steps.find.outputs.since }}
-      domains: ${{ steps.find.outputs.domains }}
-      up: ${{ steps.find.outputs.up }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Find the last applied commit, and the domains in it or in master
-        id: find
-        run: |
-          since=$(gh run list --workflow apply.yml --branch master --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
-          since=${since:-$(git rev-parse HEAD^)}
-          {
-            echo "since=$since"
-            echo "domains=$({ git ls-tree -rd --name-only "$since"; git ls-tree -rd --name-only HEAD; } | sed -nE 's#^domains/([^/]+)/development$#\1#p' | sort -u | jq -Rnc '[inputs]')"
-            echo "up=$(grep -oE 'true|false' governance/development/status.hcl)"
-          } | tee -a "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  domains-down:
-    needs: find
-    if: needs.find.outputs.up == 'false' && needs.find.outputs.domains != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        domain: ${{ fromJson(needs.find.outputs.domains) }}
-    permissions:
-      contents: read
-      id-token: write # log in to AWS
-    uses: ./.github/workflows/apply-team.yml
+      id-token: write
+    uses: ./.github/workflows/apply-environment.yml
     with:
-      team: ${{ matrix.domain }}
-      dir: domains/${{ matrix.domain }}/development
-      since: ${{ needs.find.outputs.since }}
-
-  governance:
-    needs: [find, domains-down]
-    if: ${{ !failure() && !cancelled() }} # also runs when domains-down was skipped
-    permissions:
-      contents: read
-      id-token: write # log in to AWS
-    uses: ./.github/workflows/apply-team.yml
-    with:
-      team: governance
-      dir: governance/development
-      since: ${{ needs.find.outputs.since }}
-
-  domains-up:
-    needs: [find, governance]
-    if: ${{ !failure() && !cancelled() && needs.find.outputs.up == 'true' && needs.find.outputs.domains != '[]' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        domain: ${{ fromJson(needs.find.outputs.domains) }}
-    permissions:
-      contents: read
-      id-token: write # log in to AWS
-    uses: ./.github/workflows/apply-team.yml
-    with:
-      team: ${{ matrix.domain }}
-      dir: domains/${{ matrix.domain }}/development
-      since: ${{ needs.find.outputs.since }}
+      environment: development

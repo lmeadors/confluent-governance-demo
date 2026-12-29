@@ -18,9 +18,8 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
-      teams: ${{ steps.find.outputs.teams }}
-      was_up: ${{ steps.find.outputs.was_up }}
-      up: ${{ steps.find.outputs.up }}
+      dirs: ${{ steps.find.outputs.dirs }}
+      status: ${{ steps.find.outputs.status }}
     steps:
       # Checks out the result of merging the PR; HEAD^1 is master.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,13 +42,22 @@ jobs:
               exit 1
             fi
           done
-      - name: Find the teams, including ones this PR deletes
+      - name: Refuse a newer module version in production than in development
+        run: |
+          version() { sed -nE 's/.*[?]ref=([^"]+)".*/\1/p' "$1"; }
+          for prod in governance/production/*/terragrunt.hcl domains/*/production/*/terragrunt.hcl; do
+            dev=${prod/\/production\//\/development\/}
+            if [ -f "$prod" ] && [ -f "$dev" ] && [ "$(printf '%s\n' "$(version "$prod")" "$(version "$dev")" | sort -V | tail -1)" != "$(version "$dev")" ]; then
+              echo "::error::$prod uses a newer module version than $dev. Upgrade development first."
+              exit 1
+            fi
+          done
+      - name: Find each team's environments, including ones this PR deletes
         id: find
         run: |
           {
-            echo "teams=$({ git ls-tree -rd --name-only HEAD^1; git ls-tree -rd --name-only HEAD; } | sed -nE 's#^(domains/)?([^/]+)/development$#\2#p' | sort -u | jq -Rnc '[inputs]')"
-            echo "was_up=$(git show HEAD^1:governance/development/status.hcl | grep -oE 'true|false')"
-            echo "up=$(grep -oE 'true|false' governance/development/status.hcl)"
+            echo "dirs=$({ git ls-tree -rd --name-only HEAD^1; git ls-tree -rd --name-only HEAD; } | grep -E '^(governance|domains/[^/]+)/[^/]+$' | sort -u | jq -Rnc '[inputs]')"
+            echo "status=$(grep -HoE 'up = (true|false)' governance/*/status.hcl | sed -E 's#governance/(.*)/status.hcl:#\1 #' | paste -sd , -)"
           } | tee -a "$GITHUB_OUTPUT"
 
   team:
@@ -61,9 +69,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        team: ${{ fromJson(needs.find.outputs.teams) }}
+        dir: ${{ fromJson(needs.find.outputs.dirs) }}
     env:
-      DIR: ${{ matrix.team == 'governance' && 'governance' || format('domains/{0}', matrix.team) }}/development
+      DIR: ${{ matrix.dir }}
       # Makes mise read .terraform-version and .terragrunt-version.
       MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: terraform,terragrunt
       TG_NON_INTERACTIVE: "true"
@@ -75,13 +83,25 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the team, the environment, and whether it is up
+        id: target
+        run: |
+          environment=${DIR##*/}
+          team=${DIR%/*}
+          status=governance/$environment/status.hcl
+          {
+            echo "environment=$environment"
+            echo "team=${team#domains/}"
+            echo "was_up=$(git show "HEAD^1:$status" | grep -oE 'true|false' || echo false)"
+            echo "up=$(grep -oE 'true|false' "$status" || echo false)"
+          } | tee -a "$GITHUB_OUTPUT"
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-${{ matrix.team }}-development-plan
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo-${{ steps.target.outputs.team }}-${{ steps.target.outputs.environment }}-plan
           aws-region: us-west-2
       - name: Read the Confluent Cloud API key
-        if: matrix.team == 'governance'
+        if: steps.target.outputs.team == 'governance'
         run: |
           for name in confluent_cloud_api_key confluent_cloud_api_secret; do
             value=$(aws ssm get-parameter --with-decryption --name "/governance/$name" --query Parameter.Value --output text)
@@ -91,15 +111,16 @@ jobs:
       - name: Plan
         shell: bash # fails if terragrunt fails, not only tee
         env:
-          WAS_UP: ${{ needs.find.outputs.was_up }}
-          UP: ${{ needs.find.outputs.up }}
+          TEAM: ${{ steps.target.outputs.team }}
+          WAS_UP: ${{ steps.target.outputs.was_up }}
+          UP: ${{ steps.target.outputs.up }}
         run: |
           # Units the PR changes, units that depend on those (the leading dots), and
           # units it deletes, which are planned as destroys.
           what=(--filter "...[HEAD^1...HEAD] | ./$DIR/**" --filter-allow-destroy -- plan -input=false -lock=false)
           if [ "$WAS_UP $UP" = "true false" ]; then
             what=(--working-dir "$DIR" -- plan -destroy -input=false -lock=false)
-          elif [ "$WAS_UP" = false ] && [ "${{ matrix.team }}" != governance ]; then
+          elif [ "$WAS_UP" = false ] && [ "$TEAM" != governance ]; then
             # A domain's keys do not exist yet, so its units can only be validated.
             if [ ! -d "$DIR" ]; then
               echo "$DIR is deleted, so there is nothing to validate." | tee plan.txt
@@ -113,7 +134,7 @@ jobs:
         if: always()
         with:
           # Only the text also shown in this log. Never upload a saved plan: it can hold secrets.
-          name: plan-${{ matrix.team }}
+          name: plan-${{ steps.target.outputs.team }}-${{ steps.target.outputs.environment }}
           path: plan.txt
           if-no-files-found: ignore
           retention-days: 1
@@ -131,12 +152,15 @@ jobs:
           pattern: plan-*
       - name: Comment
         run: |
+          summary=$(for dir in plan-*; do
+            lines=$(grep -E 'will be destroyed|must be replaced|Plan:|No changes|configuration is valid|Error:' "$dir/plan.txt") && printf '# %s\n%s\n' "${dir#plan-}" "$lines"
+          done) || true
           cat plan-*/plan.txt > plan.txt || true
           {
-            echo "## Plan for development (up = $UP)"
-            echo 'While `up = false`, merging creates nothing, and domain units are only validated.'
+            echo "## Plan ($STATUS)"
+            echo 'While an environment has `up = false`, merging creates nothing in it, and domain units are only validated.'
             echo '````text'
-            grep -E 'will be destroyed|must be replaced|Plan:|No changes|configuration is valid|Error:' plan.txt || echo "Nothing to plan, or the plan did not run. See the workflow log."
+            echo "${summary:-Nothing to plan, or the plan did not run. See the workflow log.}"
             echo '````'
             echo '<details><summary>Full plan</summary>'
             echo
@@ -147,7 +171,7 @@ jobs:
           } > comment.md
           gh pr comment "$PR" --edit-last --create-if-none --body-file comment.md
         env:
-          UP: ${{ needs.find.outputs.up }}
+          STATUS: ${{ needs.find.outputs.status }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}

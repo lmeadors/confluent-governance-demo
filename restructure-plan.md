@@ -103,7 +103,7 @@ confluent-governance-demo/
 ├── README.md
 ├── .github/
 │   ├── dependabot.yml
-│   └── workflows/                    # plan, apply, and apply-team, which apply calls for each team
+│   └── workflows/                    # plan; apply and apply-production, which share the rest
 ├── bootstrap/                        # applied once, by hand
 ├── governance/
 │   ├── root.hcl                      # provider uses the Cloud API key
@@ -196,7 +196,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 
 ### On merge
 
-- Apply development, then wait for approval and apply production. Terragrunt skips any environment whose status file says down (the `exclude` block in `root.hcl`), so merging a Dependabot PR never starts one.
+- Apply development. Production has its own workflow, which runs only when a merge could change production, and waits for approval. It is separate so that a run waiting for approval does not hold up development. Terragrunt skips any environment whose status file says down (the `exclude` block in `root.hcl`), so merging a Dependabot PR never starts one.
 - Destroy units whose folders were deleted. See "Removing things" below.
 - Require the plan check, and require branches to be up to date before merging, so the plan a PR shows was made against the current `master`. It does not catch changes made outside git between the plan and the merge.
 - Block direct pushes to the default branch, because they would have no reviewed plan. A solo maintainer cannot approve their own PR, so require passing checks rather than an approving review.
@@ -335,6 +335,7 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 
 ### 6. Build production and prove versioning
 
+- [x] Make the workflows handle production, and refuse a module version newer than development's.
 - [ ] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
 - [ ] Try the development keys against production. They must be refused.
 - [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
