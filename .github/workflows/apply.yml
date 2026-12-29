@@ -49,8 +49,9 @@ jobs:
       # Terragrunt skips every apply below while status.hcl says down.
       - name: Apply what changed, and destroy what was deleted
         run: |
+          # The leading dots add the units that depend on a changed one.
           last=$(gh run list --workflow apply.yml --branch master --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
-          terragrunt run --all --filter "[${last:-HEAD^}...HEAD] | ./$ENV_DIR/**" --filter-allow-destroy -- apply -input=false
+          terragrunt run --all --filter "...[${last:-HEAD^}...HEAD] | ./$ENV_DIR/**" --filter-allow-destroy -- apply -input=false
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Apply everything
