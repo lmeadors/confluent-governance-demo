@@ -341,7 +341,16 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 - [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
 - [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
 
-### 7. Document
+### 7. Share the workflows
+
+Move the workflows to the modules repo, so others can use them without copying, and get fixes through Dependabot. Wait until production has been up and down once, because fixes are quicker while the workflows are here.
+
+- [ ] Move `plan`, `apply-environment`, and `apply-team` to the modules repo, with the role prefix, region, and default branch as inputs. This repo keeps short files that say when to run them.
+- [ ] Release them with the modules, and pin them here by commit. They run with production's AWS access.
+- [ ] Update the required check on `master` in step with the change, because its name changes and PRs cannot merge without it.
+- [ ] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
+
+### 8. Document
 
 - [ ] Rewrite the README around the processes above, linking to the real PRs that show each one. Follow each walkthrough from a clean start to confirm it works as written.
 - [ ] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
