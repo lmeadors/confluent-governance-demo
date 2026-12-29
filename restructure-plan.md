@@ -130,7 +130,7 @@ confluent-governance-demo/
 │   ├── products/                     # product/, same shape
 │   └── orders/                       # order-placed/, same shape
 └── examples/
-    └── scope-violation/              # expected to fail
+    └── check_boundary.py             # what orders can and cannot do
 ```
 
 Each unit has its own state and pins its module version:
@@ -191,7 +191,7 @@ Roles are separate for each team (governance and each domain) and environment: e
 - Check that production's module version is not newer than development's. This allows a patch to an older version. It does not prove that either version was applied in development.
 - Later, if wanted: check that planned topic names start with the domain's prefix, because Confluent refuses them only on apply. The `topic` module already adds the prefix, so this matters only to a team that skips the module.
 - Find domains from the directory layout, not a hardcoded list, so a new domain gets plans and checks without workflow changes.
-- Skip `examples/scope-violation`, which is run by hand.
+- Skip `examples/`, which is run by hand.
 - PRs from forks get no credentials and no plan.
 
 ### On merge
@@ -326,10 +326,12 @@ What the tests also showed:
 
 ### 5. Prove the boundary
 
-- [ ] With the `orders` keys, try to create a topic and register a schema outside `orders.`. Both must be refused.
-- [ ] With the `orders` keys, consume `customers.customer` and read its schema. Both must work. Producing to it must be refused.
-- [ ] With the `orders` keys, try to read `products.product`. It must be refused. Then grant it in a governance PR and confirm the read works. This is the "request read access" walkthrough.
-- [ ] With the `orders` role, try to read another domain's SSM path and state, and governance's. All must be refused.
+Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except the refusal before the grant, which was tested by hand before #30.
+
+- [x] With the `orders` keys, try to create a topic and register a schema outside `orders.`. Both must be refused.
+- [x] With the `orders` keys, consume `customers.customer` and read its schema. Both must work. Producing to it must be refused.
+- [x] With the `orders` keys, try to read `products.product`. It must be refused. Then grant it in a governance PR and confirm the read works. This is the "request read access" walkthrough.
+- [x] With the `orders` role, try to read another domain's SSM path and state, and governance's. All must be refused.
 
 ### 6. Build production and prove versioning
 
