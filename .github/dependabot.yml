@@ -1,0 +1,60 @@
+version: 2
+updates:
+  # Module versions. One entry for each team and environment, so no PR changes more
+  # than one team, and production waits until development has proven a version.
+  # Add an entry when you onboard a domain.
+  - package-ecosystem: terraform
+    directories:
+      - "/governance/development/*"
+    schedule:
+      interval: weekly
+    groups:
+      governance-development:
+        group-by: dependency-name
+
+  - package-ecosystem: terraform
+    directories:
+      - "/domains/customers/development/*"
+    schedule:
+      interval: weekly
+    groups:
+      customers-development:
+        group-by: dependency-name
+
+  - package-ecosystem: terraform
+    directories:
+      - "/domains/orders/development/*"
+    schedule:
+      interval: weekly
+    groups:
+      orders-development:
+        group-by: dependency-name
+
+  - package-ecosystem: terraform
+    directories:
+      - "/domains/products/development/*"
+    schedule:
+      interval: weekly
+    groups:
+      products-development:
+        group-by: dependency-name
+
+  # Providers in the bootstrap. Apply these by hand after merging.
+  - package-ecosystem: terraform
+    directory: "/bootstrap"
+    schedule:
+      interval: weekly
+    groups:
+      bootstrap:
+        patterns:
+          - "*"
+
+  # Actions in the workflows, pinned by commit.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

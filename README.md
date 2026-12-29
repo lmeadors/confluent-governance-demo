@@ -50,6 +50,10 @@ Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OI
 
 Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan.
 
+## Staying up to date
+
+[Dependabot](.github/dependabot.yml) opens a PR when a new version of the modules is released, with one PR for each team. Each gets a plan like any other change, so you see what an upgrade does before merging it. **If you copy this repo, keep it on:** pinned versions never change by themselves.
+
 ## Bringing an environment up or down
 
 Each environment has a status file, such as `governance/development/status.hcl`:
