@@ -55,11 +55,8 @@ The README is organized around these, each as a short walkthrough:
 
 ## Likely objections
 
-- **"This is a lot of machinery for three topics."** Yes. The topics are placeholders; the subject is how several teams change shared infrastructure safely.
-- **"One live repo undermines the multi-team story."** The boundary is the credentials, not the repo. Confluent refuses an out-of-scope request whatever repo it comes from. What one repo does weaken is CI isolation, which is listed under demo shortcuts.
-- **"Why does governance grant read access, not the domain that owns the data?"** Grants change ACLs and role bindings, which needs the cluster admin key that domains never get. In real life the owning domain should also approve; see demo shortcuts.
-- **"Why not Terraform workspaces, or one state per environment?"** Separate units give each change a small blast radius and let governance and each domain use different credentials.
-- **"Why Terragrunt?"** Each unit needs its own backend, provider block, and version pin. Terragrunt generates the first two instead of repeating them.
+Answered in the [README](README.md#fair-questions). One is about the process itself:
+
 - **"A module tag in development proves nothing if development was down."** Correct. Merged is not the same as applied, so the promotion walkthrough starts by bringing development up.
 
 ## Modules repo
