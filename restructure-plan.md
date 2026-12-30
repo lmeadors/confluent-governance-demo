@@ -100,7 +100,7 @@ confluent-governance-demo/
 ├── README.md
 ├── .github/
 │   ├── dependabot.yml
-│   └── workflows/                    # plan; apply and apply-production, which share the rest
+│   └── workflows/                    # when to plan and apply; the rest is in the modules repo
 ├── bootstrap/                        # applied once, by hand
 ├── governance/
 │   ├── root.hcl                      # provider uses the Cloud API key
@@ -344,16 +344,16 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 
 Move the workflows to the modules repo, so others can use them without copying, and get fixes through Dependabot. Wait until production has been up and down once, because fixes are quicker while the workflows are here.
 
-- [ ] Move `plan`, `apply-environment`, and `apply-team` to the modules repo, with the role prefix, region, and default branch as inputs. This repo keeps short files that say when to run them.
+- [x] Move `plan`, `apply-environment`, and `apply-team` to the modules repo, with the role prefix and region as inputs. This repo keeps short files that say when to run them.
 - [ ] Release them with the modules, and pin them here by commit. They run with production's AWS access.
-- [ ] Update the required check on `master` in step with the change, because its name changes and PRs cannot merge without it.
-- [ ] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
+- [x] Keep the required check on `master` working. A small `plan` job here passes only if the shared workflow does, so its name does not change.
+- [x] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
 
 ### 8. Document
 
 - [x] Rewrite the README around the processes above, linking to the real PRs that show each one.
 - [ ] Add the processes not shown yet: promote, patch an older version, and remove a domain.
 - [ ] Follow each walkthrough from a clean start to confirm it works as written.
-- [ ] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
+- [x] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
 - [ ] Implement the items worth keeping from `proposed-claude-changes.md`, then delete that file and this one.
 - [ ] Take both environments down, bring them up through PRs, and take them down again.
