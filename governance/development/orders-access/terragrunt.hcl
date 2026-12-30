@@ -7,7 +7,7 @@ include "access" {
 }
 
 terraform {
-  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//domain-access?ref=0.1.0"
+  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//domain-access?ref=0.3.0"
 }
 
 inputs = {
