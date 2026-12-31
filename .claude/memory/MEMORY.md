@@ -26,6 +26,9 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - Topics get 1 partition in development and 2 in production (decided 2026-12-29). **Why:** 10 are free per Basic cluster on this Confluent organization's older billing model. Stay on this organization; a new one would be on the newer model.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
 - `restructure-plan.md` tracks what is done and what is left.
+  - Schemas become numbered files that never change, and one `topics` map per domain and environment replaces a folder per topic (decided 2026-12-31; the plan has the design). **Why:** consumers need something concrete to pin, and Larry wants simplicity and clarity.
+  - Support 2 minor versions of the modules, 3 at most. **Why:** Larry will not maintain more.
+  - The modules may recommend a schema compatibility rule, but must not force one.
   - The bootstrap was applied 2026-12-28 and its state is in S3. The AWS profile is `lmeadors-login`, set in `.envrc`. It is a browser login that expires: rerun `aws login --profile lmeadors-login --region us-west-2` when AWS commands fail. **Why:** the old long-lived access keys were deleted 2026-12-31.
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).

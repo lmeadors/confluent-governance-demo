@@ -16,7 +16,7 @@ The process is the point of this repo; the environments are throwaway props for 
 Three domains that share data, so the demo shows governance controlling the sharing, not only the isolation:
 
 | Domain      | Owns                                                     | Reads                                    |
-|-------------|----------------------------------------------------------|------------------------------------------|
+| ----------- | -------------------------------------------------------- | ---------------------------------------- |
 | `customers` | `customers.customer`: compacted, one record per customer | nothing                                  |
 | `products`  | `products.product`: compacted, the catalog               | nothing                                  |
 | `orders`    | `orders.order_placed`: events                            | `customers.customer`, `products.product` |
@@ -62,7 +62,7 @@ Answered in the [README](README.md#fair-questions). One is about the process its
 ## Modules repo
 
 | Module               | Used by    | Creates                                                                              |
-|----------------------|------------|--------------------------------------------------------------------------------------|
+| -------------------- | ---------- | ------------------------------------------------------------------------------------ |
 | `platform`           | governance | environment, Basic cluster, admin service account and its Kafka API key              |
 | `domain-access`      | governance | one domain's service account, ACLs, subject role bindings, read grants, and API keys |
 | `credential-handoff` | governance | encrypted SSM parameters holding what one domain needs in one environment            |
@@ -174,6 +174,92 @@ A small unit applied once from a laptop: the S3 bucket (versioned, encrypted, pr
 
 Roles are separate for each team (governance and each domain) and environment: eight apply roles and eight plan roles. Production apply roles can be assumed only from the matching GitHub environment, so nobody using these roles can skip the approval. Development roles can also be assumed by the maintainer's AWS user, to test a domain's access from a laptop; an admin login would hide permission problems. That user's ARN is an input, not committed, because the repo is public. The roles come from one list of teams, so adding a domain is one line.
 
+## Versioned schemas and simpler topics
+
+Agreed on 2026-12-31, not built yet. Where this differs from the sections above, this is the newer decision. Step 8 has the work.
+
+The goal is a schema that a consumer can pin, and one place to see everything a domain owns.
+
+### Schemas
+
+```
+schemas/
+├── customers/customer/value-1.0.0.avsc
+├── orders/order_placed/value-1.0.0.avsc
+└── products/product/value-1.0.0.avsc
+```
+
+- **A published version never changes.** Each version is its own file. Topics and consumers pin a file, and move to another when they choose.
+- **`schemas/` is shared, but each folder belongs to its domain.** Schemas are contracts that consumers need to find; `domains/` is deployment. Domains do not share types, because one change would then affect several of them.
+- **Adding a file does nothing by itself.** It is registered when a topic pins it. Promoting a schema means changing production's pin.
+- **String keys only.** The value schema's description says what the key is. An Avro key's bytes include its schema's ID, so any change to that schema can split one key into two. If a key schema is ever needed, it goes beside the value schema as `key-1.0.0.avsc` and stays the same for the life of the topic.
+- **One record type per topic.**
+
+Versions follow the same rules as the modules:
+
+| Change                                         | Version | Namespace   | Topic                    |
+| ---------------------------------------------- | ------- | ----------- | ------------------------ |
+| wording only                                   | `1.0.1` | `orders.v1` | `orders.order_placed`    |
+| compatible, such as a new field with a default | `1.1.0` | `orders.v1` | `orders.order_placed`    |
+| breaking                                       | `2.0.0` | `orders.v2` | `orders.order_placed_v2` |
+
+- **The namespace has only the major version.** When reading into generated classes, Confluent's Java deserializer looks by default for one with the writer's full name. With the whole version in the namespace, every release would break consumers pinned to an older one.
+- **The full version is also in the schema,** as an extra `version` attribute that Avro ignores when reading data. It then shows in the registry and in generated code.
+- **A breaking change gets a new topic,** which runs beside the old one until consumers have moved. The two namespaces let one application read both.
+
+### Compatibility
+
+A pinned consumer also needs to read data written with newer versions. Confluent's default, `BACKWARD`, does not promise that.
+
+- The module gets an optional `compatibility` setting for each topic. Leaving it out keeps the registry's default, so the module forces nothing on its users.
+- The setting limits the topic's owner, not its readers. The docs recommend `FULL_TRANSITIVE` for any topic that other teams read.
+- The demo sets `FULL_TRANSITIVE` on all three topics.
+
+### Topics
+
+A `topics` module replaces `topic`. It takes a map, so one file lists everything a domain has in an environment:
+
+```hcl
+# domains/orders/development/terragrunt.hcl
+inputs = {
+  topics = {
+    order_placed = {
+      schema        = file("${get_repo_root()}/schemas/orders/order_placed/value-1.0.0.avsc")
+      partitions    = 1
+      compatibility = "FULL_TRANSITIVE"
+      config        = { "retention.ms" = "604800000" }
+    }
+  }
+}
+```
+
+- All of a domain's topics in an environment share one state and one module version.
+- A folder for each topic still works, using the same module with one entry in the map. It suits a topic that needs its own state. The README mentions it, but the demo does not show it. All of a domain's folders in an environment should pin the same version, and a topic must be listed only once.
+- Moving a live topic between the two layouts means moving its state. A mistake there can delete the topic.
+
+### Supported module versions
+
+The newest minor version and the one before it get patches. A third is supported only by choice. Older tags stay, because they cannot be deleted, but get no fixes.
+
+### PR checks
+
+- Count `schemas/<domain>/` as that domain's team in the one-team rule.
+- Refuse a PR that edits, renames, or deletes a published schema.
+- Check that a schema's file name, `version`, and namespace agree.
+- Find topic units at either depth when checking that production is not newer than development.
+
+### To confirm in development
+
+- A domain's own keys can set the compatibility of its schemas.
+- The registry refuses an incompatible schema, and whether that shows in the plan or only on apply.
+- A consumer pinned to `1.0.0` reads a record written with `1.1.0`.
+
+### Left out for now
+
+- **A Maven artifact, or packages for other languages.** These only deliver the files, so they can come later without changing them. A package should hold every version, so that upgrading it changes nothing until a consumer picks another file.
+- **A separate schemas repo.** With one live repo per team, schemas would need a shared repo or one per domain. A shared repo is easier for consumers, but each change then takes two PRs: one to publish and one to deploy.
+- **Confluent's compatibility groups and migration rules.** They allow breaking changes within one topic, but are more complex than a new topic.
+
 ## Automation in the live repo
 
 ### On a PR
@@ -241,7 +327,7 @@ The repos are public, so plan comments and workflow logs are too. Terraform mask
 ## Dependabot
 
 | Repo    | Watches                                 | Result                                                             |
-|---------|-----------------------------------------|--------------------------------------------------------------------|
+| ------- | --------------------------------------- | ------------------------------------------------------------------ |
 | modules | provider versions, GitHub Actions       | PR runs the module tests                                           |
 | live    | module tags in `development`            | PR shows the development plan                                      |
 | live    | module tags in `production`, separately | PR shows the production plan; blocked while newer than development |
@@ -350,7 +436,18 @@ Move the workflows to the modules repo, so others can use them without copying, 
 - [x] Keep the required check on `master` working. A small `plan` job here passes only if the shared workflow does, so its name does not change.
 - [x] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
 
-### 8. Document
+### 8. Version schemas and simplify topics
+
+Do this while both environments are down, so no topics or state need to move.
+
+- [ ] Modules: replace `topic` with `topics`, including the optional `compatibility` setting, and update the `add-topic` skill.
+- [ ] Modules: update the shared workflows for `schemas/` and the new layout, and add the schema checks.
+- [ ] Modules: document which versions are supported, then release `0.6.0`.
+- [ ] Move this repo to `0.6.0`: governance and the shared workflows first, then one PR for each domain that adds its schema and replaces its topic folders.
+- [ ] Bring development up and confirm the points listed above.
+- [ ] Add a walkthrough: publish `orders.order_placed` `1.1.0`, adopt it in development, and show a consumer still pinned to `1.0.0`.
+
+### 9. Document
 
 - [x] Rewrite the README around the processes above, linking to the real PRs that show each one.
 - [x] Add promoting, patching an older version, and removing a domain.
