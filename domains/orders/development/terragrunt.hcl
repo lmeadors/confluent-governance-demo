@@ -10,7 +10,7 @@ inputs = {
   topics = {
     # Events, kept for 7 days.
     order_placed = {
-      schema        = file("${get_repo_root()}/schemas/orders/order_placed/value-1.0.0.avsc")
+      schema        = file("${get_repo_root()}/schemas/orders/order_placed/value-1.1.0.avsc")
       partitions    = 1
       config        = { "retention.ms" = "604800000" }
       compatibility = "FULL_TRANSITIVE"
