@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: development and production are built and have both been up, with all three domains and their topics. Both are down now. The unticked steps below are what is left.
+Status: development and production are built and have both been up, with all three domains and their topics. Whether each is up now is in its `status.hcl`. The unticked steps below are what is left.
 
 ## Goals
 
@@ -226,7 +226,7 @@ Deleting a unit's folder destroys what it created, using the code from before th
 terragrunt run --all --filter '...[<old>...<new>]' --filter-allow-destroy -- apply
 ```
 
-- Tested on 2026-12-28 with Terragrunt 1.2.4, using local state and placeholder resources: the deleted units were destroyed, dependents first, and the others were left alone. Not yet tested with S3 state or Confluent.
+- Tested on 2026-12-28 with Terragrunt 1.2.4, using local state and placeholder resources: the deleted units were destroyed, dependents first, and the others were left alone. Confirmed with S3 state and Confluent on 2026-12-31, in #53 and #54.
 - The leading `...` also selects units that depend on a changed one, so replacing the cluster updates every domain's access and parameters.
 - Without `--filter-allow-destroy`, Terragrunt only warns, still succeeds, and leaves the resources running.
 - `<old>` is the commit of the last successful apply run, which the workflow looks up in GitHub. Using the previous commit would lose a deletion when a run fails or is skipped.
@@ -255,7 +255,7 @@ The repos are public, so plan comments and workflow logs are too. Terraform mask
 
 ## Cost
 
-Expected: a few cents a month on AWS, and nothing on Confluent while the clusters are idle.
+Expected: a few cents a month on AWS, and close to nothing on Confluent while the clusters are idle. Data transfer is billed at $0.13 per GB; December 2026 came to about $0.02.
 
 - Use Basic clusters and Stream Governance Essentials only. All domains share one cluster per environment; extra service accounts and keys cost nothing.
 - Use 1 partition per topic in development and 2 in production: 9 in total. This Confluent organization predates April 16, 2024, so it is on the [older billing model](https://docs.confluent.io/cloud/current/billing/legacy-billing.html), where a Basic cluster's first 10 partitions are free. Newer organizations are billed by capacity (eCKU) instead, and may pay for any cluster that has a topic.
@@ -318,7 +318,7 @@ What the tests also showed:
 - [x] Onboard each domain in its own governance PR, with `orders` granted only `customers.customer`.
 - [x] Run each domain's plans and applies in its own job, with its own AWS role.
 - [x] Add each domain's topic in its own PR: `customers.customer`, `products.product`, then `orders.order_placed`.
-- [ ] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed.
+- [x] Delete a unit's folder in a PR while development is up, and confirm that its resources are destroyed. Done on 2026-12-31 in #53 and #54, which removed `products`; #55 and #56 added it back.
 - [x] Remove the old `modules/`, `global.hcl`, environment directories, and `spike/`.
 
 ### 5. Prove the boundary
@@ -336,9 +336,9 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 - [x] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
 - [x] Try the development keys against production. They must be refused. Done on 2026-12-29: 403 from Kafka when asked for production's cluster by ID, and 401 from the schema registry. Both clusters have the same bootstrap address, where development's keys reach development's cluster.
 - [x] Release a small, visible change and upgrade development, while production's plan shows no changes. Done on 2026-12-29 with `0.3.0`, which changes a description, in #44. (`0.2.0` changed no Terraform code.) The upgrade PR was opened by hand, because Dependabot waits 3 days.
-- [ ] Promote production to `0.3.0`.
 - [ ] Confirm that Dependabot opens separate PRs for development and production.
-- [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
+- [x] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`. Done on 2026-12-31 in #50.
+- [x] Promote production to `0.5.0`, the first version with both the `0.3.0` change and the fix. Promoting to `0.3.0` would have undone the fix. Done on 2026-12-31 in #51 (development) and #52 (production).
 
 ### 7. Share the workflows
 
@@ -346,14 +346,14 @@ Move the workflows to the modules repo, so others can use them without copying, 
 
 - [x] Move `plan`, `apply-environment`, and `apply-team` to the modules repo, with the role prefix and region as inputs. This repo keeps short files that say when to run them.
 - [x] Release them with the modules, and pin them here by commit. They run with production's AWS access. Done on 2026-12-31 with `0.4.0`, in #47.
-- [ ] Confirm that they create and destroy real resources, the next time an environment comes up. So far they have run only while both were down.
+- [x] Confirm that they create and destroy real resources. Done on 2026-12-31: #49 created both environments, and #53 and #54 destroyed single units.
 - [x] Keep the required check on `master` working. A small `plan` job here passes only if the shared workflow does, so its name does not change.
 - [x] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
 
 ### 8. Document
 
 - [x] Rewrite the README around the processes above, linking to the real PRs that show each one.
-- [ ] Add the processes not shown yet: promote, patch an older version, and remove a domain.
+- [x] Add promoting, patching an older version, and removing a domain.
 - [ ] Follow each walkthrough from a clean start to confirm it works as written.
 - [x] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
 - [ ] Implement the items worth keeping from `proposed-claude-changes.md`, then delete that file and this one.

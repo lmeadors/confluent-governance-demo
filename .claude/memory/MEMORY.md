@@ -25,13 +25,13 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - Automation required: module PRs are tested before merge; live repo PRs get the Terraform plan as a comment; Dependabot keeps everything current.
   - Topics get 1 partition in development and 2 in production (decided 2026-12-29). **Why:** 10 are free per Basic cluster on this Confluent organization's older billing model. Stay on this organization; a new one would be on the newer model.
   - Keep running costs as close to zero as possible. Prefer free tiers, and tear environments down when they are not in use.
-- Partway through step 6 of `restructure-plan.md`, which tracks what is done.
-  - The bootstrap was applied 2026-12-28 with AWS profile `lmeadors-elm`, set in `.envrc`. Its state is in S3.
+- `restructure-plan.md` tracks what is done and what is left.
+  - The bootstrap was applied 2026-12-28 and its state is in S3. The AWS profile is `lmeadors-login`, set in `.envrc`. It is a browser login that expires: rerun `aws login --profile lmeadors-login --region us-west-2` when AWS commands fail. **Why:** the old long-lived access keys were deleted 2026-12-31.
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).
   - All three domains and their topics were added to development and production on 2026-12-29. Whether each is up now is in its `governance/<env>/status.hcl`.
-  - On 2026-12-29 governance's development units went to modules `0.3.0`; everything else is still pinned to `0.1.0`. Then both environments were taken down, and Confluent confirmed nothing was left.
-  - Next: patch production with `0.1.1`, then promote it to `0.3.0`. Both need the environments up.
+  - Since 2026-12-31 governance's units pin modules `0.5.0` in both environments; the domains' topics pin `0.1.0`.
+  - Confluent bills all data transfer ($0.13/GB), even though the clusters and partitions are free. The boundary check uses a little.
   - Larry dislikes large shell scripts in the workflows. Use Terragrunt's and GitHub's own features first.
 
 ## Reference
