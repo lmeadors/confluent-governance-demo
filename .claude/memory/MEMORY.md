@@ -30,6 +30,8 @@ Keep entries short. Group under the headings below; add a heading if a new categ
   - The bootstrap does not check which AWS account it is in (Larry declined a guard), so run `aws sts get-caller-identity` before applying it.
   - Environments go up and down through a `status.hcl` file changed by PR, not by separate up and down workflows (decided 2026-12-28).
   - All three domains and their topics were added to development and production on 2026-12-29. Whether each is up now is in its `governance/<env>/status.hcl`.
+  - On 2026-12-29 governance's development units went to modules `0.3.0`; everything else is still pinned to `0.1.0`. Then both environments were taken down, and Confluent confirmed nothing was left.
+  - Next: patch production with `0.1.1`, then promote it to `0.3.0`. Both need the environments up.
   - Larry dislikes large shell scripts in the workflows. Use Terragrunt's and GitHub's own features first.
 
 ## Reference

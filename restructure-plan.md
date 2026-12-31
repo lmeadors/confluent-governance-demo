@@ -1,6 +1,6 @@
 # Restructure plan
 
-Status: development and production are built, with all three domains and their topics. The unticked steps below are what is left.
+Status: development and production are built and have both been up, with all three domains and their topics. Both are down now. The unticked steps below are what is left.
 
 ## Goals
 
@@ -55,11 +55,8 @@ The README is organized around these, each as a short walkthrough:
 
 ## Likely objections
 
-- **"This is a lot of machinery for three topics."** Yes. The topics are placeholders; the subject is how several teams change shared infrastructure safely.
-- **"One live repo undermines the multi-team story."** The boundary is the credentials, not the repo. Confluent refuses an out-of-scope request whatever repo it comes from. What one repo does weaken is CI isolation, which is listed under demo shortcuts.
-- **"Why does governance grant read access, not the domain that owns the data?"** Grants change ACLs and role bindings, which needs the cluster admin key that domains never get. In real life the owning domain should also approve; see demo shortcuts.
-- **"Why not Terraform workspaces, or one state per environment?"** Separate units give each change a small blast radius and let governance and each domain use different credentials.
-- **"Why Terragrunt?"** Each unit needs its own backend, provider block, and version pin. Terragrunt generates the first two instead of repeating them.
+Answered in the [README](README.md#fair-questions). One is about the process itself:
+
 - **"A module tag in development proves nothing if development was down."** Correct. Merged is not the same as applied, so the promotion walkthrough starts by bringing development up.
 
 ## Modules repo
@@ -338,7 +335,9 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 - [x] Make the workflows handle production, and refuse a module version newer than development's.
 - [x] Add production with 2 partitions per topic, where development has 1, and confirm that its topics have 2.
 - [x] Try the development keys against production. They must be refused. Done on 2026-12-29: 403 from Kafka when asked for production's cluster by ID, and 401 from the schema registry. Both clusters have the same bootstrap address, where development's keys reach development's cluster.
-- [ ] Release `0.2.0` with a small, visible change. Confirm that Dependabot opens separate PRs for development and production. Merge the development bump, confirm that production's plan shows no changes, then promote.
+- [x] Release a small, visible change and upgrade development, while production's plan shows no changes. Done on 2026-12-29 with `0.3.0`, which changes a description, in #44. (`0.2.0` changed no Terraform code.) The upgrade PR was opened by hand, because Dependabot waits 3 days.
+- [ ] Promote production to `0.3.0`.
+- [ ] Confirm that Dependabot opens separate PRs for development and production.
 - [ ] Before promoting, release `0.1.1` from `0.1/main`, apply it to production, and merge the fix forward to `main`.
 
 ### 7. Share the workflows
@@ -352,7 +351,9 @@ Move the workflows to the modules repo, so others can use them without copying, 
 
 ### 8. Document
 
-- [ ] Rewrite the README around the processes above, linking to the real PRs that show each one. Follow each walkthrough from a clean start to confirm it works as written.
+- [x] Rewrite the README around the processes above, linking to the real PRs that show each one.
+- [ ] Add the processes not shown yet: promote, patch an older version, and remove a domain.
+- [ ] Follow each walkthrough from a clean start to confirm it works as written.
 - [ ] Update `CLAUDE.md` as each step lands, and add one to the modules repo.
 - [ ] Implement the items worth keeping from `proposed-claude-changes.md`, then delete that file and this one.
 - [ ] Take both environments down, bring them up through PRs, and take them down again.

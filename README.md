@@ -1,32 +1,30 @@
 # confluent-governance-demo
 
-A demonstration of how a governance team and several domain teams can share Confluent Cloud safely, using Terraform, Terragrunt, and GitHub Actions.
+A working example of how a governance team and several domain teams can share Confluent Cloud safely, using Terraform, Terragrunt, and GitHub Actions.
 
 - **Governance** creates the Kafka cluster, and gives each domain access to its own topics and schemas and nothing else.
-- **Domain teams** create their own topics and schemas with the limited credentials governance hands them.
-- **Every change is a pull request.** The plan is posted on the PR, and merging applies it.
+- **Domain teams** create their own topics and schemas with the limited credentials governance hands them. They do not wait for governance to do it.
+- **Every change is a pull request.** The plan is posted on the PR, and merging applies it. Production also waits for approval.
 
-The process is the point, not the infrastructure. The environments are throwaway and normally down.
+The process is the point, not the infrastructure. The environments are throwaway and normally down, so the evidence is in the pull requests below.
 
-> **Still being built.** Development works: it has been brought up and taken down through PRs ([#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#18](https://github.com/lmeadors/confluent-governance-demo/pull/18)), and all three domains have added their topics. Production works too, and was first brought up in [#42](https://github.com/lmeadors/confluent-governance-demo/pull/42). [restructure-plan.md](restructure-plan.md) has the full design and what is done.
+**Planning to copy this? Read [the shortcuts](#do-not-copy-these-shortcuts) first.**
 
-## Do not copy these shortcuts
+## See it work
 
-This is one person's demo in one repo. These parts are **not** how it should work in real life:
+Each of these is a real PR, with its plan in the comments.
 
-| This demo                                                                                         | Real life                                                                           |
-| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Governance and all domains share one repo                                                         | One live repo per team, each with its own reviewers                                 |
-| Anyone who can push a branch can run plans for any team                                           | Each repo can assume only its own team's roles                                      |
-| PR plans use the Cloud API key, which has admin rights                                            | Plans use a read-only key                                                           |
-| One AWS account holds everything                                                                  | Separate accounts for production and non-production                                 |
-| One person writes, approves, and applies every change                                             | Separate reviewers and approvers                                                    |
-| Governance alone approves read grants                                                             | The domain that owns the data approves too                                          |
-| A domain's Terraform and its applications share one service account                               | Separate service accounts: one manages topics, others only produce or consume       |
-| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval   | People have no standing production access; emergency access is temporary and logged |
-| Approving a production run applies the latest `master`, which may be newer than what was approved | Approval covers one exact commit                                                    |
-| Keys are long-lived and not rotated                                                               | Keys are rotated on a schedule                                                      |
-| Partition and retention limits live only in the module                                            | A policy check in the pipeline enforces them on every plan                          |
+| Process                     | Where                                                                                                                                                                                                                                                           | What to look for                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Onboard a domain            | [#19](https://github.com/lmeadors/confluent-governance-demo/pull/19), [#22](https://github.com/lmeadors/confluent-governance-demo/pull/22), [#23](https://github.com/lmeadors/confluent-governance-demo/pull/23)                                                | two small files give a domain its account, access, and keys                              |
+| Add a topic and its schema  | [#29](https://github.com/lmeadors/confluent-governance-demo/pull/29)                                                                                                                                                                                            | the `orders` team does this alone, with its own keys                                     |
+| Request read access         | [#30](https://github.com/lmeadors/confluent-governance-demo/pull/30)                                                                                                                                                                                            | governance grants `orders` one of `products`' topics, read-only                          |
+| Hit the boundary            | [`check_boundary.py`](examples/check_boundary.py), added in [#35](https://github.com/lmeadors/confluent-governance-demo/pull/35)                                                                                                                                | 26 checks with real credentials: what `orders` can do, and what Confluent and AWS refuse |
+| Release and adopt a version | [modules #13](https://github.com/lmeadors/confluent-governance-demo-modules/pull/13), [release `0.3.0`](https://github.com/lmeadors/confluent-governance-demo-modules/releases/tag/0.3.0), [#44](https://github.com/lmeadors/confluent-governance-demo/pull/44) | development gets the new version; production stays on the old one                        |
+| Bring an environment up     | [#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#42](https://github.com/lmeadors/confluent-governance-demo/pull/42)                                                                                                                      | a one-line change; production waited for approval                                        |
+| Take it down                | [#45](https://github.com/lmeadors/confluent-governance-demo/pull/45)                                                                                                                                                                                            | both environments destroyed, topics first and the cluster last                           |
+
+**Not shown yet:** promoting a version to production, patching an older version, removing a domain, and an upgrade PR opened by Dependabot. [restructure-plan.md](restructure-plan.md) has the full design and what is left.
 
 ## How it fits together
 
@@ -41,46 +39,50 @@ There are three domains. `customers` and `products` each own one topic. `orders`
 
 Topics are named `<domain>.<topic>`, such as `orders.order_placed`. The dot marks who owns the topic, and Confluent enforces it. The underscore only separates words for people.
 
-Terraform state is in S3. GitHub logs in to AWS with short-lived credentials (OIDC), so it stores no keys. The Confluent Cloud API key is in AWS SSM Parameter Store.
+What keeps the teams apart is their credentials, not the folders:
+
+1. Governance creates a service account for each domain, which can use only names that start with its prefix.
+2. It writes that account's keys to AWS SSM Parameter Store, under a path that only that domain's AWS roles can read.
+3. The domain's Terraform runs in its own job, with its own AWS role and those keys. It never sees governance's keys, state, or Cloud API key.
+
+**In this demo, that holds in Confluent and AWS, but not in GitHub.** All teams share this repo, so anyone who can push a branch to it could edit a workflow to act as another team, or to read governance's Cloud API key. With one repo per team, they could not.
+
+GitHub logs in to AWS with short-lived credentials (OIDC), so it stores no keys. Terraform state is in S3.
 
 ## Making a change
 
-1. Branch, change the configuration, and open a PR to `master`.
+1. Branch, change the configuration, and open a PR to `master`. Change one team per PR; the workflow refuses more.
 2. The `plan` workflow comments on the PR with what would change. It must pass, on an up-to-date branch, before merging.
 3. Merge. The `apply` workflow applies the change to development, if development is up. A change to production runs `apply production` instead, which waits for approval in GitHub.
 
-Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan.
+Plan comments and logs are public, like the rest of the repo. PRs from forks get no credentials, so they get no plan, and GitHub does not block merging them. Move the change to a branch here first.
 
-### Adding a topic with Claude Code
+### Onboard a domain
 
-The modules repo has a [Claude Code](https://code.claude.com) skill that writes the files and opens the PR for you. Install it once, from this directory:
+1. Add its name to `domains` in `bootstrap/terraform.tfvars`, and apply the [bootstrap](bootstrap/README.md#adding-a-domain) by hand. This creates its AWS roles.
+2. In a governance PR, copy another domain's `-access` and `-handoff` folders in `governance/<environment>/`. The domain's name comes from the folder's name.
+3. Once that is applied, the domain can add topics.
+
+### Add a topic
+
+In a domain PR, copy another topic's folder in `domains/<domain>/<environment>/`, then change its name and schema.
+
+**Renaming a topic, or lowering its partition count, deletes it and its data,** then creates it again. The plan says `must be replaced`. Nothing here stops you from merging that.
+
+Or ask [Claude Code](https://code.claude.com). The modules repo has a skill that writes the files and opens the PR, but never applies or merges anything. Install it once, from this directory:
 
 ```shell
 claude plugin marketplace add lmeadors/confluent-governance-demo-modules#0.2.0 --scope project
 claude plugin install confluent-governance@confluent-governance --scope project
 ```
 
-Then ask for what you need, such as "add a topic for orders: order_shipped events, keyed by order_id". It never applies or merges anything.
+Then ask for what you need, such as "add a topic for orders: order_shipped events, keyed by order_id".
 
-## Separate keys for each environment
+### Request read access
 
-Development's keys do not work in production, or the other way around. But both clusters can have the same bootstrap address, and then **the key decides which one you reach**. An application in production that is given development's keys gets no error: it connects, and uses development's data. Check the cluster ID, not the address, to tell which environment you are in.
+In a governance PR, add the topic's full name to `read_grants` in the reading domain's `-access` unit. It then gets read access to that topic and its value schema, and nothing else the other domain owns.
 
-## Checking the boundary
-
-[`examples/check_boundary.py`](examples/check_boundary.py) uses the `orders` team's real credentials to show what it can and cannot do. It reads the topics it was granted, then tries to write to them, create topics under other names, and read other teams' keys and state. Each of those must be refused.
-
-It needs development to be up, and an AWS login that may assume the development roles (`maintainer_arn` in the [bootstrap](bootstrap/README.md)). mise fetches [uv](https://docs.astral.sh/uv/), which installs the Python packages:
-
-```shell
-mise exec uv -- uv run examples/check_boundary.py
-```
-
-## Staying up to date
-
-[Dependabot](.github/dependabot.yml) opens a PR when a new version of the modules is released, with one PR for each team. Each gets a plan like any other change, so you see what an upgrade does before merging it. **If you copy this repo, keep it on:** pinned versions never change by themselves. It does not update the skill, so change its version in `.claude/settings.json` when you upgrade the modules.
-
-## Bringing an environment up or down
+### Bring an environment up or down
 
 Each environment has a status file, such as `governance/development/status.hcl`:
 
@@ -90,9 +92,72 @@ locals {
 }
 ```
 
-Change it in a PR of its own. Merging `true` creates the environment, which takes a few minutes. **Merging `false` permanently deletes everything in it.** While it is down, other merges create nothing.
+Change it in a PR of its own. Merging `true` creates the environment, which takes about 10 minutes. **Merging `false` permanently deletes everything in it, including the data.** While it is down, other merges create nothing.
 
-An idle Basic cluster should cost nothing, but topics and traffic can, depending on when your Confluent organization was created: see [Cost](restructure-plan.md#cost). The AWS budget alert does not see Confluent charges, so take an environment down when you are done with it.
+### Upgrade the modules
+
+[Dependabot](.github/dependabot.yml) is set up to open a PR for each team and environment when a new version is released, after waiting 3 days in case the release is bad. A PR that would give production a newer version than development is refused.
+
+**If you copy this repo, keep Dependabot on:** pinned versions never change by themselves. It does not update the skill, so change its version in `.claude/settings.json` too.
+
+## Checking the boundary
+
+[`examples/check_boundary.py`](examples/check_boundary.py) uses the `orders` team's real credentials to show what it can and cannot do. It reads the topics it was granted, then tries to write to them, create topics under other names, and read other teams' keys and state. Each of those must be refused. It is run by hand, not on every PR.
+
+It needs development to be up, and an AWS login that may assume the development roles (`maintainer_arn` in the [bootstrap](bootstrap/README.md)). mise fetches [uv](https://docs.astral.sh/uv/), which installs the Python packages:
+
+```shell
+mise exec uv -- uv run examples/check_boundary.py
+```
+
+### Separate keys for each environment
+
+Development's keys do not work in production, or the other way around. But both clusters can have the same bootstrap address, and then **the key decides which one you reach**. An application in production that is given development's keys gets no error: it connects, and uses development's data. Check the cluster ID, not the address, to tell which environment you are in.
+
+## Fair questions
+
+**Is this too much machinery for three topics?** Yes, for three topics. The topics are placeholders. The subject is how several teams change shared infrastructure without waiting for each other or breaking each other.
+
+**Does governance become a bottleneck?** Only for access. A domain adds and changes its own topics and schemas without governance. It needs governance to be onboarded, and to read another domain's data.
+
+**Why ACLs and not RBAC for topics?** The clusters are Basic, to keep the demo free, and Basic clusters do not support topic-level role bindings. Schemas do use RBAC. On a larger cluster type, role bindings would do both jobs.
+
+**Why doesn't the domain that owns the data grant access to it?** Granting needs the cluster's admin key, which domains never get. The owner should approve the PR, though, and here it does not.
+
+**Why Terragrunt?** Each unit needs its own state, credentials, and module version. Terragrunt generates the first two instead of repeating them in every folder.
+
+**Is it ready for production?** No. The approach is meant to carry over, but this copy is a demo. Besides the shortcuts below, it does not cover private networking, monitoring, audit logs, disaster recovery, or rules for changing a schema safely.
+
+## Do not copy these shortcuts
+
+This is one person's demo in one repo. These parts are **not** how it should work in real life:
+
+| This demo                                                                                         | Real life                                                                                    |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Governance and all domains share one repo                                                         | One live repo per team, each with its own reviewers                                          |
+| Anyone who can push a branch can use any team's plan role, and could read the Cloud API key       | Each repo can assume only its own team's roles                                               |
+| PR plans use the Cloud API key, which has admin rights                                            | Plans use a read-only key                                                                    |
+| Merging makes a new plan and applies it, so it can differ from the plan that was reviewed         | The reviewed plan is saved somewhere private, and exactly that is applied                    |
+| The one-team rule does not cover shared files, such as `domains/root.hcl` and the workflows       | Those files have their own owners, who must approve changes                                  |
+| One AWS account holds everything                                                                  | Separate accounts for production and non-production                                          |
+| Production is a Basic, single-zone cluster                                                        | A cluster type with the uptime, networking, and access control production needs              |
+| A one-line PR can delete production, and nothing protects topics from being replaced              | Clusters and topics have `prevent_destroy`, and deleting production takes more than one step |
+| One person writes, approves, and applies every change                                             | Separate reviewers and approvers                                                             |
+| Governance alone approves read grants                                                             | The domain that owns the data approves too                                                   |
+| A domain's Terraform and its applications share one service account                               | Separate service accounts: one manages topics, others only produce or consume                |
+| The maintainer's AWS admin login can apply anything from a laptop, skipping review and approval   | People have no standing production access; emergency access is temporary and logged          |
+| Approving a production run applies the latest `master`, which may be newer than what was approved | Approval covers one exact commit                                                             |
+| Keys are long-lived and not rotated                                                               | Keys are rotated on a schedule                                                               |
+| Partition and retention limits live only in the module                                            | A policy check in the pipeline enforces them on every plan                                   |
+
+## Cost
+
+Expect a few cents a month on AWS. On Confluent, it depends on when your organization was created:
+
+- **Before April 16, 2024:** probably on the [older billing model](https://docs.confluent.io/cloud/current/billing/legacy-billing.html), where an idle Basic cluster and its first 10 partitions are free. This demo uses 3 in development and 6 in production.
+- **Later:** billed by capacity, so any cluster with a topic may cost money while it is up.
+
+The AWS budget alert does not see Confluent charges. Take an environment down when you are done with it.
 
 ## Working locally
 
@@ -121,5 +186,6 @@ You need an AWS account, a Confluent Cloud account, and a Cloud API key that can
 2. Set `bucket` in `governance/root.hcl` and `domains/root.hcl` to your state bucket.
 3. Add a GitHub Actions variable named `AWS_ACCOUNT_ID`.
 4. Require PRs and the `plan` check on `master`.
+5. Check that `up` is `false` in both status files, then bring development up through a PR.
 
 The bootstrap README also covers removing everything.
