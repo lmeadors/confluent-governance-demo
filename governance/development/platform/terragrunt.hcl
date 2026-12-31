@@ -3,5 +3,5 @@ include "root" {
 }
 
 terraform {
-  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//platform?ref=0.3.0"
+  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//platform?ref=0.5.0"
 }

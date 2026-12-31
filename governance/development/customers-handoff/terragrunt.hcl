@@ -7,5 +7,5 @@ include "handoff" {
 }
 
 terraform {
-  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//credential-handoff?ref=0.3.0"
+  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//credential-handoff?ref=0.5.0"
 }
