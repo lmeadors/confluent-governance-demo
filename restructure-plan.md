@@ -345,7 +345,8 @@ Done on 2026-12-29. `examples/check_boundary.py` repeats these checks, except th
 Move the workflows to the modules repo, so others can use them without copying, and get fixes through Dependabot. Wait until production has been up and down once, because fixes are quicker while the workflows are here.
 
 - [x] Move `plan`, `apply-environment`, and `apply-team` to the modules repo, with the role prefix and region as inputs. This repo keeps short files that say when to run them.
-- [ ] Release them with the modules, and pin them here by commit. They run with production's AWS access.
+- [x] Release them with the modules, and pin them here by commit. They run with production's AWS access. Done on 2026-12-31 with `0.4.0`, in #47.
+- [ ] Confirm that they create and destroy real resources, the next time an environment comes up. So far they have run only while both were down.
 - [x] Keep the required check on `master` working. A small `plan` job here passes only if the shared workflow does, so its name does not change.
 - [x] Document the limit: they expect governance and every domain in one repo. With one repo per team, only the part that applies one team's units carries over.
 
