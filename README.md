@@ -14,17 +14,20 @@ The process is the point, not the infrastructure. The environments are throwaway
 
 Each of these is a real PR, with its plan in the comments.
 
-| Process                     | Where                                                                                                                                                                                                                                                           | What to look for                                                                         |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Onboard a domain            | [#19](https://github.com/lmeadors/confluent-governance-demo/pull/19), [#22](https://github.com/lmeadors/confluent-governance-demo/pull/22), [#23](https://github.com/lmeadors/confluent-governance-demo/pull/23)                                                | two small files give a domain its account, access, and keys                              |
-| Add a topic and its schema  | [#29](https://github.com/lmeadors/confluent-governance-demo/pull/29)                                                                                                                                                                                            | the `orders` team does this alone, with its own keys                                     |
-| Request read access         | [#30](https://github.com/lmeadors/confluent-governance-demo/pull/30)                                                                                                                                                                                            | governance grants `orders` one of `products`' topics, read-only                          |
-| Hit the boundary            | [`check_boundary.py`](examples/check_boundary.py), added in [#35](https://github.com/lmeadors/confluent-governance-demo/pull/35)                                                                                                                                | 26 checks with real credentials: what `orders` can do, and what Confluent and AWS refuse |
-| Release and adopt a version | [modules #13](https://github.com/lmeadors/confluent-governance-demo-modules/pull/13), [release `0.3.0`](https://github.com/lmeadors/confluent-governance-demo-modules/releases/tag/0.3.0), [#44](https://github.com/lmeadors/confluent-governance-demo/pull/44) | development gets the new version; production stays on the old one                        |
-| Bring an environment up     | [#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#42](https://github.com/lmeadors/confluent-governance-demo/pull/42)                                                                                                                      | a one-line change; production waited for approval                                        |
-| Take it down                | [#45](https://github.com/lmeadors/confluent-governance-demo/pull/45)                                                                                                                                                                                            | both environments destroyed, topics first and the cluster last                           |
+| Process                     | Where                                                                                                                                                                                                                                                                                                                                                 | What to look for                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Onboard a domain            | [#19](https://github.com/lmeadors/confluent-governance-demo/pull/19), [#22](https://github.com/lmeadors/confluent-governance-demo/pull/22), [#23](https://github.com/lmeadors/confluent-governance-demo/pull/23)                                                                                                                                      | two small files give a domain its account, access, and keys                                                       |
+| Add a topic and its schema  | [#29](https://github.com/lmeadors/confluent-governance-demo/pull/29)                                                                                                                                                                                                                                                                                  | the `orders` team does this alone, with its own keys                                                              |
+| Request read access         | [#30](https://github.com/lmeadors/confluent-governance-demo/pull/30)                                                                                                                                                                                                                                                                                  | governance grants `orders` one of `products`' topics, read-only                                                   |
+| Hit the boundary            | [`check_boundary.py`](examples/check_boundary.py), added in [#35](https://github.com/lmeadors/confluent-governance-demo/pull/35)                                                                                                                                                                                                                      | 26 checks with real credentials: what `orders` can do, and what Confluent and AWS refuse                          |
+| Release and adopt a version | [modules #13](https://github.com/lmeadors/confluent-governance-demo-modules/pull/13), [release `0.3.0`](https://github.com/lmeadors/confluent-governance-demo-modules/releases/tag/0.3.0), [#44](https://github.com/lmeadors/confluent-governance-demo/pull/44)                                                                                       | development gets the new version; production stays on the old one                                                 |
+| Patch an older version      | [modules #17](https://github.com/lmeadors/confluent-governance-demo-modules/pull/17), [release `0.1.1`](https://github.com/lmeadors/confluent-governance-demo-modules/releases/tag/0.1.1), [#50](https://github.com/lmeadors/confluent-governance-demo/pull/50), [modules #18](https://github.com/lmeadors/confluent-governance-demo-modules/pull/18) | production gets only the fix, while development stays on a newer version; the fix then goes into the next release |
+| Promote to production       | [#51](https://github.com/lmeadors/confluent-governance-demo/pull/51), [#52](https://github.com/lmeadors/confluent-governance-demo/pull/52)                                                                                                                                                                                                            | `0.5.0` runs in development first; production then waits for approval                                             |
+| Remove a domain             | [#53](https://github.com/lmeadors/confluent-governance-demo/pull/53), [#54](https://github.com/lmeadors/confluent-governance-demo/pull/54)                                                                                                                                                                                                            | `products` deletes its topic, then governance deletes its access and `orders`' read grant on it                   |
+| Bring an environment up     | [#17](https://github.com/lmeadors/confluent-governance-demo/pull/17), [#42](https://github.com/lmeadors/confluent-governance-demo/pull/42)                                                                                                                                                                                                            | a one-line change; production waited for approval                                                                 |
+| Take it down                | [#45](https://github.com/lmeadors/confluent-governance-demo/pull/45)                                                                                                                                                                                                                                                                                  | both environments destroyed, topics first and the cluster last                                                    |
 
-**Not shown yet:** promoting a version to production, patching an older version, removing a domain, and an upgrade PR opened by Dependabot. [restructure-plan.md](restructure-plan.md) has the full design and what is left.
+**Not shown yet:** an upgrade PR opened by Dependabot. [restructure-plan.md](restructure-plan.md) has the full design and what is left.
 
 ## How it fits together
 
@@ -82,6 +85,14 @@ Then ask for what you need, such as "add a topic for orders: order_shipped event
 
 In a governance PR, add the topic's full name to `read_grants` in the reading domain's `-access` unit. It then gets read access to that topic and its value schema, and nothing else the other domain owns.
 
+### Remove a domain
+
+This takes two PRs for each environment, because each changes one team. **It permanently deletes the domain's topics and data there.**
+
+1. In a domain PR, delete the domain's topic folders in `domains/<domain>/<environment>/`.
+2. Once that is applied, delete its `-access` and `-handoff` folders in a governance PR, and remove its topics from other domains' `read_grants`. The workflow refuses this while the domain still has topics there.
+3. When the domain is gone from every environment, remove its name from `domains` in `bootstrap/terraform.tfvars` and apply the bootstrap by hand.
+
 ### Bring an environment up or down
 
 Each environment has a status file, such as `governance/development/status.hcl`:
@@ -97,6 +108,8 @@ Change it in a PR of its own. Merging `true` creates the environment, which take
 ### Upgrade the modules
 
 [Dependabot](.github/dependabot.yml) is set up to open a PR for each team and environment when a new version is released, after waiting 3 days in case the release is bad. It updates the shared workflows the same way. A PR that would give production a newer version than development is refused.
+
+To upgrade by hand, change `ref` in each unit's `source`: development in one PR, then production in another. An older version can be patched, so production can get a fix without everything else that is new. Dependabot proposes the newest version, so expect to open the PR for a patch by hand.
 
 **If you copy this repo, keep Dependabot on:** pinned versions never change by themselves. It does not update the skill, so change its version in `.claude/settings.json` too.
 
@@ -120,7 +133,7 @@ Development's keys do not work in production, or the other way around. But both 
 
 **Does governance become a bottleneck?** Only for access. A domain adds and changes its own topics and schemas without governance. It needs governance to be onboarded, and to read another domain's data.
 
-**Why ACLs and not RBAC for topics?** The clusters are Basic, to keep the demo free, and Basic clusters do not support topic-level role bindings. Schemas do use RBAC. On a larger cluster type, role bindings would do both jobs.
+**Why ACLs and not RBAC for topics?** The clusters are Basic, to keep the demo cheap, and Basic clusters do not support topic-level role bindings. Schemas do use RBAC. On a larger cluster type, role bindings would do both jobs.
 
 **Why doesn't the domain that owns the data grant access to it?** Granting needs the cluster's admin key, which domains never get. The owner should approve the PR, though, and here it does not.
 
@@ -154,7 +167,7 @@ This is one person's demo in one repo. These parts are **not** how it should wor
 
 Expect a few cents a month on AWS. On Confluent, it depends on when your organization was created:
 
-- **Before April 16, 2024:** probably on the [older billing model](https://docs.confluent.io/cloud/current/billing/legacy-billing.html), where an idle Basic cluster and its first 10 partitions are free. This demo uses 3 in development and 6 in production.
+- **Before April 16, 2024:** probably on the [older billing model](https://docs.confluent.io/cloud/current/billing/legacy-billing.html), where an idle Basic cluster and its first 10 partitions are free. This demo uses 3 in development and 6 in production. Data transfer is still billed, at $0.13 per GB when this was written. That came to about $0.02 in December 2026.
 - **Later:** billed by capacity, so any cluster with a topic may cost money while it is up.
 
 The AWS budget alert does not see Confluent charges. Take an environment down when you are done with it.
