@@ -1,0 +1,11 @@
+include "root" {
+  path = find_in_parent_folders("root.hcl")
+}
+
+include "access" {
+  path = find_in_parent_folders("access.hcl")
+}
+
+terraform {
+  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//domain-access?ref=0.5.0"
+}

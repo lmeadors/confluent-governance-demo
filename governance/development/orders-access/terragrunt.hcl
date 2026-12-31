@@ -12,5 +12,5 @@ terraform {
 
 inputs = {
   # Other domains' topics that orders may read, with their value schemas.
-  read_grants = ["customers.customer"]
+  read_grants = ["customers.customer", "products.product"]
 }
