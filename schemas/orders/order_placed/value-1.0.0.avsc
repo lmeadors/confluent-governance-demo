@@ -2,7 +2,7 @@
   "type": "record",
   "name": "OrderPlaced",
   "namespace": "orders.v1",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "doc": "A customer placed an order. The message key is order_id.",
   "fields": [
     { "name": "order_id", "type": "string" },
