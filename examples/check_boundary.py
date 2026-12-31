@@ -194,7 +194,7 @@ check("customers reads its schema", 403, customers.read_schema("orders.order_pla
 
 print("\nAWS, with the orders role")
 STATE = {
-    "its own": ("ok", "domains/orders/development/order-placed"),
+    "its own": ("ok", "domains/orders/development"),
     "customers'": ("denied", "domains/customers/development/customer"),
     "governance's": ("denied", "governance/development/platform"),
 }
