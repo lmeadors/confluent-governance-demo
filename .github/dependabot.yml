@@ -41,7 +41,7 @@ updates:
 
   - package-ecosystem: terraform
     directories:
-      - "/domains/orders/development/*"
+      - "/domains/orders/development"
     schedule:
       interval: weekly
     groups:
