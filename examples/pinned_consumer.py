@@ -44,6 +44,7 @@ kafka = {
     "sasl.mechanisms": "PLAIN",
     "sasl.username": key("kafka_api_key"),
     "sasl.password": key("kafka_api_secret"),
+    "log_level": 4,  # warnings and worse
 }
 registry = SchemaRegistryClient({
     "url": key("schema_registry_rest_endpoint"),
