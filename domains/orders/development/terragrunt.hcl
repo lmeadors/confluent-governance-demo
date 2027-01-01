@@ -3,7 +3,7 @@ include "root" {
 }
 
 terraform {
-  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//topics?ref=071a1371f4d4c90251445e0daa13854af9bdce93"
+  source = "git::https://github.com/lmeadors/confluent-governance-demo-modules.git//topics?ref=0.6.0"
 }
 
 inputs = {
