@@ -75,7 +75,7 @@ In a domain PR, copy another topic's folder in `domains/<domain>/<environment>/`
 Or ask [Claude Code](https://code.claude.com). The modules repo has a skill that writes the files and opens the PR, but never applies or merges anything. Install it once, from this directory:
 
 ```shell
-claude plugin marketplace add lmeadors/confluent-governance-demo-modules#0.2.0 --scope project
+claude plugin marketplace add lmeadors/confluent-governance-demo-modules#0.6.0 --scope project
 claude plugin install confluent-governance@confluent-governance --scope project
 ```
 
