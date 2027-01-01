@@ -18,7 +18,7 @@ jobs:
       contents: read
       id-token: write # log in to AWS
       pull-requests: write # post the plan
-    uses: lmeadors/confluent-governance-demo-modules/.github/workflows/plan.yml@071a1371f4d4c90251445e0daa13854af9bdce93 # 0.6.0-dev
+    uses: lmeadors/confluent-governance-demo-modules/.github/workflows/plan.yml@7c5e8f808223a7d969a55f06172fc8623cae4626 # 0.6.0
     with:
       role-prefix: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/governance-demo
       aws-region: us-west-2
